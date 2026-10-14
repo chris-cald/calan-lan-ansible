@@ -34,3 +34,14 @@ play is an interface-only handoff and never contacts a BMC or PXE service.
 The final play writes a protected handoff record for a caller-owned OpenTofu
 Talos root. Ansible does not own OpenTofu state, Talos VM lifecycle, Talos
 bootstrap, or Flux reconciliation.
+
+## NetBox and Proxmox target state
+
+Proxmox provisioning stays Proxmox-direct: OpenTofu, Ansible, Packer,
+cloud-init, the Proxmox API/UI, or another approved Proxmox-native tool owns VM
+and image lifecycle. NetBox may supply IPAM/reference data and receive observed
+Proxmox inventory through a conservative sync such as Proxbox.
+
+NetBox event rules, webhooks, AWX/AAP templates, or Flask listeners must not be
+required to create, rebuild, delete, power, or recover Proxmox workloads. See
+[ADR 0001](adr/0001-proxmox-netbox-integration-boundary.md).

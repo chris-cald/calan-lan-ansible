@@ -17,7 +17,12 @@ Repository-owned operational and engineering contracts:
   input contract and offline gate for the required host/guest driver proof.
 - [Self-supported vGPU architecture](self-supported-vgpu-architecture.md) — Ansible,
   OpenTofu, Talos, and Flux boundaries plus operational checkpoints.
+- [Talos vGPU trusted module key](talos-vgpu-trusted-key.md) — protected
+  self-signed module-signing key management and Talos trusted-key staging.
 - [Platform orchestration](platform-orchestration.md) — staged SSH bootstrap,
   existing-node validation, optional vGPU, and OpenTofu Talos handoff.
+- [ADR 0001: Proxmox/NetBox integration boundary](adr/0001-proxmox-netbox-integration-boundary.md) —
+  Proxmox-direct provisioning with NetBox as inventory/IPAM consumer, not the
+  provisioning control plane.
 
 Upstream submodules retain their own documentation and release processes.
