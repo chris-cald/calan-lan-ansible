@@ -15,3 +15,10 @@ tofu plan -var-file=/absolute/path/vgpu-test.tfvars
 
 Apply only after the guarded Ansible host workflow exposes the selected mdev
 profile and a disposable VM snapshot/cleanup owner is recorded.
+
+The root enables the Proxmox QEMU agent and exports a non-secret `vgpu_test`
+handoff containing the VM, attached mdev, and DHCP IPv4 addresses. The custom
+Talos installer must include `siderolabs/qemu-guest-agent`; otherwise the DHCP
+handoff is unavailable. After apply, pass the protected state and immutable
+Talos build record to `talos/vgpu-extension/provision.py` to generate the
+Talos config, kubeconfig, and protected end-to-end run record.

@@ -2,6 +2,7 @@
 """Offline contract for the opt-in vGPU end-to-end test stack."""
 
 from pathlib import Path
+import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -17,7 +18,9 @@ def test_opentofu_vm_is_explicitly_gated_and_uses_an_mdev() -> None:
     assert "hostpci" in vm
     assert "mdev" in vm and "var.vgpu_mdev_uuid" in vm
     assert "var.vgpu_test_apply" in vm
+    assert "enabled = true" in vm
     assert "vgpu_test_confirmation" in checks
+    assert "ipv4_addresses" in read("tofu/vgpu-test/outputs.tf")
 
 
 def test_flux_gpu_smoke_stack_is_isolated_from_default_infrastructure() -> None:
@@ -36,10 +39,34 @@ def test_talos_extension_recipe_is_manifest_driven() -> None:
     assert "guest_driver_artifact_sha256" in recipe
     assert "nvenc_patch_enabled" in recipe
     assert "SSH" not in recipe
+    assert "provision.py" in recipe
+    assert "qemu-guest-agent" in recipe
+
+
+def test_e2e_environment_example_separates_inputs_from_derived_values() -> None:
+    example = ROOT / "vgpu-e2e.example.env"
+    content = example.read_text()
+    assert "Operator-supplied inputs" in content
+    assert "Generated or discovered values" in content
+    for variable in (
+        "PROXMOX_VGPU_INVENTORY",
+        "VGPU_COMPAT_MANIFEST",
+        "VGPU_TFVARS",
+        "VGPU_MDEV_UUID",
+        "KUBECONFIG",
+        "TALOSCONFIG",
+        "TALOS_ENDPOINT",
+        "TALOS_NODE",
+        "K8S_NODE",
+    ):
+        assert variable in content
+    result = subprocess.run(["bash", "-n", example], capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
 
 
 if __name__ == "__main__":
     test_opentofu_vm_is_explicitly_gated_and_uses_an_mdev()
     test_flux_gpu_smoke_stack_is_isolated_from_default_infrastructure()
     test_talos_extension_recipe_is_manifest_driven()
+    test_e2e_environment_example_separates_inputs_from_derived_values()
     print("vGPU end-to-end stack contract checks passed")

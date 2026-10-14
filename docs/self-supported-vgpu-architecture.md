@@ -17,7 +17,11 @@ and credentials stay in protected operator inputs.
 ## Inputs and checkpoints
 
 1. Validate the protected compatibility manifest with
-   `tests/validate_vgpu_compatibility_manifest.py`.
+   `tests/validate_vgpu_compatibility_manifest.py`. Before host mutation, the
+   E2E runbook compares the running Proxmox kernel with the Manager version
+   derived from the protected artifact name. It warns for pairs absent from the
+   published Proxmox table; a warning is not compatibility approval. See
+   [PVE 7.0 Manager research](vgpu-pve7-manager-research.md).
 2. Run `playbooks/proxmox-vgpu.yml` with a caller-owned inventory. Mutation
    remains disabled unless both roles receive their typed confirmations. The
    Manager is a SHA-256-verified protected artifact. The unlock role fetches a
@@ -47,7 +51,12 @@ and credentials stay in protected operator inputs.
 
 - `tofu/vgpu-test` creates one cloned VM with an externally created mdev. It is
   disabled until protected variables and `apply-disposable-vgpu-test` are
-  supplied.
+  supplied. Its non-secret output reports the attached VM, mdev, and the
+  QEMU-agent DHCP lease.
+- `talos/vgpu-extension/provision.py` consumes that output and the immutable
+  build record to create one protected run record. It either bootstraps a new
+  one-node Talos cluster with generated-or-supplied secrets, or joins a
+  supplied cluster using its existing machine config and client credentials.
 - `talos/vgpu-extension/build.py` executes the protected-fork custom-kernel
   builder and records immutable image references after validation.
 - `kubernetes/clusters/talos/tests/vgpu` contains a node-label-scoped device

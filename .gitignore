@@ -136,3 +136,6 @@ private/
 *.tfstate.*
 *.tfvars
 *.tfvars.json
+
+# Protected copy of the tracked vGPU end-to-end environment template.
+/vgpu-e2e.env

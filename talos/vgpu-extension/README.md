@@ -11,10 +11,20 @@ implement these make targets:
   extension.
 
 Each target receives `REGISTRY`, `PUSH=true`, `PLATFORM=linux/amd64`,
-`VGPU_DRIVER_PATH`, `VGPU_DRIVER_SHA256`, and `BUILD_RESULT_PATH`. The final
-target must write JSON at `BUILD_RESULT_PATH` containing immutable
-`kernel_image`, `extension_image`, and `installer_image` OCI references using
-`@sha256:` digests.
+`VGPU_DRIVER_PATH`, `VGPU_DRIVER_SHA256`, and `BUILD_RESULT_PATH`. The
+`vgpu-extension` target must consume that local GRID `.run` file directly and
+publish a custom GRID/vGPU extension image; the builder rejects output records
+that point back at the public `nonfree-kmod-nvidia-*` or
+`nvidia-open-gpu-kernel-modules-*` extensions. The final target must write JSON
+at `BUILD_RESULT_PATH` containing immutable `kernel_image`, `extension_image`,
+and `installer_image` OCI references using `@sha256:` digests.
+
+The least-risky GRID route is bounded: first add/verify only the protected
+extensions-fork target that stages `VGPU_DRIVER_PATH` and builds the GRID module
+package, then run the dry run below. Do not run a full Talos kernel-tree
+`make LLVM=1 -j$(nproc) modules` just to manufacture `Module.symvers`; use the
+protected Talos/pkgs build target that already emits the signed kernel/module
+metadata, or stop and capture the exact missing protected target.
 
 The flat protected manifest retains `guest_driver_artifact_sha256` and
 `nvenc_patch_enabled`, validated by
@@ -43,3 +53,55 @@ output references, verifies them through the builder's Podman registry auth,
 and records the result outside Git. When NVENC is enabled, it downloads the
 HTTPS patch, verifies its declared SHA-256, and passes its path, digest, and
 revision to the protected fork. It never builds on a Talos node.
+
+## Disposable Talos lifecycle
+
+The custom installer must also include the official
+`siderolabs/qemu-guest-agent` extension. `tofu/vgpu-test` enables the Proxmox
+agent and exports its DHCP address only through that guest agent.
+
+After OpenTofu creates the disposable VM, create its protected run record.
+The default is a dry run; guest mutation requires the typed confirmation:
+
+```sh
+python3 talos/vgpu-extension/provision.py \
+  --tofu-state /protected/vgpu-test.tfstate \
+  --run-directory /protected/vgpu-test-run \
+  --build-record /protected/talos-vgpu-extension.json
+
+python3 talos/vgpu-extension/provision.py \
+  --tofu-state /protected/vgpu-test.tfstate \
+  --run-directory /protected/vgpu-test-run \
+  --build-record /protected/talos-vgpu-extension.json \
+  --apply \
+  --confirmation apply-disposable-vgpu-talos
+```
+
+With no join inputs, the helper uses the one DHCP IPv4 address reported by the
+agent, creates `secrets.yaml` only when it is absent (or accepts a protected
+`--secrets /path/to/secrets.yaml` input), generates a one-node Talos
+configuration using the immutable installer, bootstraps it, fetches a
+kubeconfig, and writes `vgpu-e2e.env` with mode `0600`.
+
+To join a supplied cluster, provide its protected control-plane machine config
+and matching client `talosconfig`; the helper never generates replacement
+cluster secrets for this path:
+
+```sh
+python3 talos/vgpu-extension/provision.py \
+  --tofu-state /protected/vgpu-test.tfstate \
+  --run-directory /protected/vgpu-test-run \
+  --build-record /protected/talos-vgpu-extension.json \
+  --join-machine-config /protected/existing-cluster-controlplane.yaml \
+  --talosconfig /protected/existing-cluster.talosconfig \
+  --apply \
+  --confirmation apply-disposable-vgpu-talos
+```
+
+The join machine config must already use DHCP and the existing cluster's
+secrets. The helper fails rather than guessing among multiple DHCP addresses
+or Kubernetes nodes. Source the generated run record only after it completes:
+
+```sh
+source /protected/vgpu-test-run/vgpu-e2e.env
+```

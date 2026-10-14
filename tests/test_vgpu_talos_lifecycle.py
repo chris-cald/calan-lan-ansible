@@ -1,0 +1,81 @@
+#!/usr/bin/env python3
+"""Offline contract for the protected vGPU Talos lifecycle handoff."""
+
+import importlib.util
+import stat
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SCRIPT = ROOT / "talos/vgpu-extension/provision.py"
+
+
+def lifecycle_module():
+    spec = importlib.util.spec_from_file_location("vgpu_provision", SCRIPT)
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class VgpuTalosLifecycleTests(unittest.TestCase):
+    def test_opentofu_exports_the_non_secret_vm_handoff(self) -> None:
+        outputs = (ROOT / "tofu/vgpu-test/outputs.tf").read_text()
+        for field in ("pve_node", "vm_id", "template_vm_id", "mdev_uuid", "parent_pci_device", "ipv4_addresses"):
+            self.assertIn(field, outputs)
+        self.assertNotIn("proxmox_api_token", outputs)
+
+    def test_dhcp_selection_requires_one_routable_ipv4_address(self) -> None:
+        module = lifecycle_module()
+        self.assertEqual(module.select_dhcp_address([["127.0.0.1", "192.0.2.44"]]), "192.0.2.44")
+        with self.assertRaises(ValueError):
+            module.select_dhcp_address([["192.0.2.44", "192.0.2.45"]])
+
+    def test_build_record_requires_an_immutable_installer_and_talos_version(self) -> None:
+        module = lifecycle_module()
+        digest = "a" * 64
+        with tempfile.NamedTemporaryFile("w") as record:
+            record.write('{"manifest":{"talos_version":"v1.14.1"},"outputs":{"installer_image":"registry.example/installer@sha256:' + digest + '"}}')
+            record.flush()
+            self.assertEqual(
+                module.build_details(Path(record.name)),
+                (f"registry.example/installer@sha256:{digest}", "v1.14.1"),
+            )
+
+    def test_lifecycle_cli_accepts_new_or_existing_cluster_inputs(self) -> None:
+        result = subprocess.run(["python3", SCRIPT, "--help"], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("--secrets", result.stdout)
+        self.assertIn("--join-machine-config", result.stdout)
+        self.assertIn("--confirmation", result.stdout)
+
+    def test_run_record_is_private_and_contains_only_handoff_values(self) -> None:
+        module = lifecycle_module()
+        with tempfile.TemporaryDirectory() as directory:
+            record = Path(directory) / "vgpu-e2e.env"
+            module.write_run_record(
+                record,
+                {
+                    "PVE_NODE": "pve-test",
+                    "VGPU_VM_ID": "9000",
+                    "VGPU_TEMPLATE_VM_ID": "8000",
+                    "VGPU_MDEV_UUID": "00000000-0000-0000-0000-000000000001",
+                    "VGPU_PARENT_PCI_DEVICE": "0000:01:00.0",
+                    "VGPU_BUILD_RECORD": "/protected/run/build.json",
+                    "TALOSCONFIG": "/protected/run/talosconfig",
+                    "KUBECONFIG": "/protected/run/kubeconfig",
+                    "TALOS_ENDPOINT": "192.0.2.44",
+                    "TALOS_NODE": "192.0.2.44",
+                    "K8S_NODE": "vgpu-test",
+                },
+            )
+            self.assertEqual(stat.S_IMODE(record.stat().st_mode), 0o600)
+            content = record.read_text()
+            self.assertIn('export TALOS_ENDPOINT="192.0.2.44"', content)
+            self.assertNotIn("TOKEN", content)
+
+
+if __name__ == "__main__":
+    unittest.main()

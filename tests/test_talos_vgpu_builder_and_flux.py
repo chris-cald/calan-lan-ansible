@@ -2,6 +2,7 @@
 """Offline contract for the protected Talos vGPU builder and Flux fixture gate."""
 
 from pathlib import Path
+import importlib.util
 import subprocess
 import tempfile
 
@@ -31,6 +32,29 @@ def test_builder_requires_pinned_forks_and_records_immutable_outputs() -> None:
     assert "NVENC_PATCH_SHA256" in builder
     assert "@sha256:" in builder
     assert "protected forks" in guide
+
+
+def load_builder():
+    spec = importlib.util.spec_from_file_location("vgpu_builder", ROOT / "talos/vgpu-extension/build.py")
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_builder_rejects_public_nvidia_extension_outputs() -> None:
+    builder = load_builder()
+    result = {
+        "kernel_image": "registry.example.invalid/calan/kernel:v1@sha256:" + "1" * 64,
+        "extension_image": "registry.example.invalid/calan/nonfree-kmod-nvidia-lts:v1@sha256:" + "2" * 64,
+        "installer_image": "registry.example.invalid/calan/installer:v1@sha256:" + "3" * 64,
+    }
+    try:
+        builder.validate_result(result)
+    except ValueError as error:
+        assert "GRID/vGPU" in str(error)
+    else:
+        raise AssertionError("public NVIDIA extension output was accepted")
 
 
 def test_builder_dry_run_validates_the_protected_build_contract() -> None:
@@ -70,6 +94,22 @@ extension_output_path: /protected/output.json
     assert "vgpu-imager" in result.stdout
 
 
+def test_provision_accepts_flat_or_grouped_ipv4_outputs() -> None:
+    spec = importlib.util.spec_from_file_location("vgpu_provision", ROOT / "talos/vgpu-extension/provision.py")
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assert module.select_dhcp_address([["127.0.0.1"], ["10.10.0.197"]]) == "10.10.0.197"
+    assert module.select_dhcp_address(["127.0.0.1", "10.10.0.197"]) == "10.10.0.197"
+
+
+def test_tofu_vgpu_hostpci_uses_provider_schema_names() -> None:
+    main = read("tofu/vgpu-test/main.tf")
+    assert 'machine   = "q35"' in main
+    assert 'device  = "hostpci0"' in main
+    assert 'mapping = "p400-vgpu"' in main
+
+
 def test_flux_gpu_fixture_has_a_suspended_opt_in_kustomization() -> None:
     fixture = read("kubernetes/clusters/talos/tests/vgpu-flux.yaml")
     infra = read("kubernetes/clusters/talos/infrastructure.yaml")
@@ -82,6 +122,9 @@ def test_flux_gpu_fixture_has_a_suspended_opt_in_kustomization() -> None:
 
 if __name__ == "__main__":
     test_builder_requires_pinned_forks_and_records_immutable_outputs()
+    test_builder_rejects_public_nvidia_extension_outputs()
     test_builder_dry_run_validates_the_protected_build_contract()
+    test_provision_accepts_flat_or_grouped_ipv4_outputs()
+    test_tofu_vgpu_hostpci_uses_provider_schema_names()
     test_flux_gpu_fixture_has_a_suspended_opt_in_kustomization()
     print("Talos vGPU builder and Flux gate contract checks passed")

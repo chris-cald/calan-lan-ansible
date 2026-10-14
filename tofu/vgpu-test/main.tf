@@ -10,8 +10,15 @@ resource "proxmox_virtual_environment_vm" "vgpu_test" {
   name      = var.vgpu_test_vm_name
   node_name = var.vgpu_test_node_name
   vm_id     = var.vgpu_test_vm_id
+  machine   = "q35"
   started   = true
   tags      = ["test", "vgpu"]
+
+  # The Talos installer must include siderolabs/qemu-guest-agent so OpenTofu
+  # can report the DHCP lease through ipv4_addresses.
+  agent {
+    enabled = true
+  }
 
   clone {
     vm_id = var.vgpu_test_template_vm_id
@@ -19,9 +26,9 @@ resource "proxmox_virtual_environment_vm" "vgpu_test" {
   }
 
   hostpci {
-    device = var.vgpu_parent_pci_device
-    id     = "hostpci0"
-    mdev   = var.vgpu_mdev_uuid
-    pcie   = true
+    device  = "hostpci0"
+    mapping = "p400-vgpu"
+    mdev    = var.vgpu_mdev_uuid
+    pcie    = true
   }
 }

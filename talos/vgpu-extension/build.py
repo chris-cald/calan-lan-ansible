@@ -17,6 +17,7 @@ VALIDATOR = ROOT / "tests" / "validate_vgpu_compatibility_manifest.py"
 REVISION = re.compile(r"^[0-9a-fA-F]{40}$")
 DIGEST_REF = re.compile(r"^.+@sha256:[0-9a-fA-F]{64}$")
 REGISTRY = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/:@-]*$")
+PUBLIC_NVIDIA_EXTENSION = re.compile(r"/(?:nonfree-kmod-nvidia|nvidia-open-gpu-kernel-modules)-", re.IGNORECASE)
 BUILD_REQUIRED = {
     "talos_source_url",
     "talos_source_revision",
@@ -55,13 +56,25 @@ def verify_sha256(path: Path, expected: str) -> None:
         raise ValueError(f"SHA-256 mismatch for {path}")
 
 
+def validate_result(result: dict[str, str]) -> None:
+    missing = sorted(OUTPUT_REQUIRED - result.keys())
+    if missing:
+        raise ValueError(f"build result is missing: {', '.join(missing)}")
+    for field in OUTPUT_REQUIRED:
+        if not DIGEST_REF.fullmatch(result[field]):
+            raise ValueError(f"{field} must be an immutable OCI digest reference")
+    if PUBLIC_NVIDIA_EXTENSION.search(result["extension_image"]):
+        raise ValueError("extension_image must be a GRID/vGPU extension, not the public NVIDIA extension")
+
+
 def checkout(workspace: Path, name: str, url: str, revision: str, dry_run: bool) -> Path:
     target = workspace / name
     if not dry_run and target.exists() and not (target / ".git").is_dir():
         raise ValueError(f"{target} exists but is not a Git checkout")
     if not target.exists():
-        run(["git", "clone", "--no-checkout", url, str(target)], dry_run)
-    run(["git", "-C", str(target), "fetch", "--depth", "1", "origin", revision], dry_run)
+        run(["git", "init", str(target)], dry_run)
+        run(["git", "-C", str(target), "remote", "add", "origin", url], dry_run)
+    run(["git", "-C", str(target), "fetch", "--depth", "1", "--filter=blob:none", "origin", revision], dry_run)
     run(["git", "-C", str(target), "checkout", "--detach", revision], dry_run)
     if not dry_run:
         head = subprocess.check_output(["git", "-C", str(target), "rev-parse", "HEAD"], text=True).strip()
@@ -129,8 +142,13 @@ def main() -> int:
 
     talos = checkout(workspace, "talos", values["talos_source_url"], values["talos_source_revision"], args.dry_run)
     extensions = checkout(workspace, "extensions", values["extensions_source_url"], values["extensions_source_revision"], args.dry_run)
+    image_tag = values["talos_version"]
     common = [
         f"REGISTRY={values['builder_registry']}",
+        f"TAG={image_tag}",
+        f"IMAGE_TAG={image_tag}",
+        f"IMAGE_TAG_IN={image_tag}",
+        f"IMAGE_TAG_OUT={image_tag}",
         "PUSH=true",
         "PLATFORM=linux/amd64",
         f"VGPU_DRIVER_PATH={driver_path}",
@@ -153,13 +171,9 @@ def main() -> int:
         return 0
 
     result = json.loads(result_path.read_text())
-    missing = sorted(OUTPUT_REQUIRED - result.keys())
-    if missing:
-        raise ValueError(f"build result is missing: {', '.join(missing)}")
+    validate_result(result)
     for field in OUTPUT_REQUIRED:
-        if not DIGEST_REF.fullmatch(result[field]):
-            raise ValueError(f"{field} must be an immutable OCI digest reference")
-        run(["podman", "manifest", "inspect", result[field]])
+        run(["crane", "manifest", result[field]])
 
     output_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     output_path.write_text(json.dumps({"manifest": values, "outputs": result}, indent=2) + "\n")
