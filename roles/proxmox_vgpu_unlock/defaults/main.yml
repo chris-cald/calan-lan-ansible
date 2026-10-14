@@ -11,4 +11,10 @@ proxmox_vgpu_unlock_builder_directory: "{{ lookup('env', 'HOME') }}/.cache/calan
 proxmox_vgpu_unlock_image: localhost/calan-vgpu-unlock:f432ffc8b7ed245df8858e9b38000d3b8f0352f4
 proxmox_vgpu_unlock_platform: linux/amd64
 proxmox_vgpu_unlock_artifact_directory: /opt/proxmox-vgpu/unlock
+proxmox_vgpu_unlock_python_venv: "{{ proxmox_vgpu_unlock_artifact_directory }}/venv"
+proxmox_vgpu_unlock_frida_wheel_path: ""
+proxmox_vgpu_unlock_frida_wheel_sha256: ""
+proxmox_vgpu_unlock_rs_source_path: ""
+proxmox_vgpu_unlock_rs_install_directory: "{{ proxmox_vgpu_unlock_artifact_directory }}/vgpu_unlock-rs"
+proxmox_vgpu_unlock_rs_library: "{{ proxmox_vgpu_unlock_rs_install_directory }}/target/release/libvgpu_unlock_rs.so"
 proxmox_vgpu_unlock_dkms_version: ""

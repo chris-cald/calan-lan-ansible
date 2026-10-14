@@ -30,12 +30,3 @@
     path: "/var/lib/proxmox-vgpu-host/manager-{{ proxmox_vgpu_host_manager_sha256 }}"
     state: touch
     mode: "0644"
-
-- name: Reboot Proxmox vGPU host
-  listen: reboot Proxmox vGPU host
-  ansible.builtin.reboot:
-    msg: Rebooting to apply approved Proxmox vGPU host changes
-    connect_timeout: 5
-    pre_reboot_delay: 0
-    post_reboot_delay: 10
-  when: proxmox_vgpu_host_reboot | bool

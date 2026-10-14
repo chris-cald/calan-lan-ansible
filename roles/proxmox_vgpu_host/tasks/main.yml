@@ -11,14 +11,19 @@
 - name: Configure the Proxmox vGPU host
   when: proxmox_vgpu_host_apply | bool
   block:
+    - name: Initialize host reboot requirement
+      ansible.builtin.set_fact:
+        proxmox_vgpu_host_reboot_required: false
+
     - name: Determine IOMMU kernel parameter
       ansible.builtin.set_fact:
         proxmox_vgpu_host_iommu_parameter: >-
-          {{ 'intel_iommu=on' if 'GenuineIntel' in ansible_processor else 'amd_iommu=on' }}
+          {{ 'intel_iommu=on' if 'GenuineIntel' in ansible_facts['processor'] else 'amd_iommu=on' }}
 
     - name: Validate IOMMU CPU support
       ansible.builtin.assert:
-        that: "'GenuineIntel' in ansible_processor or 'AuthenticAMD' in ansible_processor"
+        that: >-
+          ansible_facts['processor'] | intersect(['GenuineIntel', 'AuthenticAMD']) | length > 0
         fail_msg: Unable to determine an Intel or AMD IOMMU kernel parameter.
 
     - name: Install Proxmox vGPU prerequisites
@@ -45,9 +50,8 @@
         path: "{{ proxmox_vgpu_host_boot_path }}"
         regexp: '^(?!.*(?:intel|amd)_iommu=on)(.*)$'
         replace: '\1 {{ proxmox_vgpu_host_iommu_parameter }} iommu=pt'
-      notify:
-        - refresh Proxmox boot configuration
-        - reboot Proxmox vGPU host
+      register: proxmox_vgpu_host_systemd_boot_iommu
+      notify: refresh Proxmox boot configuration
 
     - name: Enable IOMMU in GRUB configuration
       when: not proxmox_vgpu_host_systemd_boot | bool
@@ -55,9 +59,8 @@
         path: "{{ proxmox_vgpu_host_boot_path }}"
         regexp: '^(GRUB_CMDLINE_LINUX_DEFAULT=")(?![^"]*(?:intel|amd)_iommu=on)([^"]*)"$'
         replace: '\1\2 {{ proxmox_vgpu_host_iommu_parameter }} iommu=pt"'
-      notify:
-        - refresh Proxmox boot configuration
-        - reboot Proxmox vGPU host
+      register: proxmox_vgpu_host_grub_iommu
+      notify: refresh Proxmox boot configuration
 
     - name: Configure VFIO modules
       ansible.builtin.lineinfile:
@@ -68,9 +71,8 @@
         - vfio_iommu_type1
         - vfio_pci
         - vfio_virqfd
-      notify:
-        - update initramfs
-        - reboot Proxmox vGPU host
+      register: proxmox_vgpu_host_vfio_modules
+      notify: update initramfs
 
     - name: Blacklist nouveau
       ansible.builtin.copy:
@@ -79,9 +81,106 @@
         content: |
           blacklist nouveau
           options nouveau modeset=0
-      notify:
-        - update initramfs
-        - reboot Proxmox vGPU host
+      register: proxmox_vgpu_host_nouveau_blacklist
+      notify: update initramfs
+
+    - name: Mark reboot required after host configuration changes
+      ansible.builtin.set_fact:
+        proxmox_vgpu_host_reboot_required: >-
+          {{
+            proxmox_vgpu_host_reboot_required | bool or
+            (proxmox_vgpu_host_systemd_boot_iommu.changed | default(false)) or
+            (proxmox_vgpu_host_grub_iommu.changed | default(false)) or
+            (proxmox_vgpu_host_vfio_modules.changed | default(false)) or
+            (proxmox_vgpu_host_nouveau_blacklist.changed | default(false))
+          }}
+
+    - name: Apply pending boot configuration before Manager installation
+      ansible.builtin.meta: flush_handlers
+
+    - name: Reboot Proxmox vGPU host before Manager installation
+      ansible.builtin.reboot:
+        msg: Rebooting to apply required Proxmox vGPU host boot configuration
+        connect_timeout: 5
+        pre_reboot_delay: 0
+        post_reboot_delay: 10
+      register: proxmox_vgpu_host_boot_configuration_reboot
+      when:
+        - proxmox_vgpu_host_reboot | bool
+        - proxmox_vgpu_host_reboot_required | bool
+
+    - name: Clear completed host reboot requirement
+      ansible.builtin.set_fact:
+        proxmox_vgpu_host_reboot_required: false
+      when: proxmox_vgpu_host_boot_configuration_reboot.changed
+
+    - name: Check whether Nouveau is loaded
+      ansible.builtin.command:
+        argv: [lsmod]
+      register: proxmox_vgpu_host_loaded_modules
+      changed_when: false
+
+    - name: Rebuild initramfs after disabling loaded Nouveau
+      ansible.builtin.command:
+        argv: [update-initramfs, -u, -k, all]
+      when: >-
+        proxmox_vgpu_host_loaded_modules.stdout_lines |
+        select('match', '^nouveau ') | list | length > 0
+      changed_when: true
+
+    - name: Reboot after disabling loaded Nouveau
+      ansible.builtin.reboot:
+        msg: Rebooting to unload Nouveau before NVIDIA vGPU Manager installation
+        connect_timeout: 5
+        pre_reboot_delay: 0
+        post_reboot_delay: 10
+      when:
+        - proxmox_vgpu_host_reboot | bool
+        - >-
+          proxmox_vgpu_host_loaded_modules.stdout_lines |
+          select('match', '^nouveau ') | list | length > 0
+
+    - name: Refresh facts after boot configuration
+      ansible.builtin.setup:
+        filter: ansible_kernel
+
+    - name: Select the matching header package
+      ansible.builtin.command:
+        argv: [apt-cache, show, "proxmox-headers-{{ ansible_facts['kernel'] }}"]
+      register: proxmox_vgpu_host_proxmox_headers
+      changed_when: false
+      failed_when: false
+
+    - name: Select legacy matching header package when needed
+      ansible.builtin.set_fact:
+        proxmox_vgpu_host_running_headers_package: >-
+          {{
+            'proxmox-headers-' ~ ansible_facts['kernel']
+            if proxmox_vgpu_host_proxmox_headers.rc == 0
+            else 'pve-headers-' ~ ansible_facts['kernel']
+          }}
+
+    - name: Install headers for the running kernel
+      ansible.builtin.apt:
+        name: "{{ proxmox_vgpu_host_running_headers_package }}"
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Verify headers for the running kernel
+      ansible.builtin.stat:
+        path: "/lib/modules/{{ ansible_facts['kernel'] }}/build"
+        follow: true
+      register: proxmox_vgpu_host_kernel_headers
+
+    - name: Require headers for the running kernel
+      ansible.builtin.assert:
+        that:
+          - proxmox_vgpu_host_kernel_headers.stat.exists
+          - proxmox_vgpu_host_kernel_headers.stat.isdir
+        fail_msg: >-
+          Kernel headers are unavailable for {{ ansible_facts['kernel'] }} after reboot.
+          Install the matching pve-headers package before installing NVIDIA vGPU Manager.
 
     - name: Create vGPU artifact directory
       ansible.builtin.file:
@@ -95,19 +194,111 @@
         state: directory
         mode: "0755"
 
-    - name: Install verified NVIDIA vGPU Manager artifact
+    - name: Stage NVIDIA vGPU Manager artifact
       ansible.builtin.copy:
         src: "{{ proxmox_vgpu_host_manager_path }}"
+        dest: /opt/proxmox-vgpu/.nvidia-vgpu-manager.run
+        owner: root
+        group: root
+        mode: "0600"
+
+    - name: Calculate staged NVIDIA vGPU Manager artifact digest
+      ansible.builtin.stat:
+        path: /opt/proxmox-vgpu/.nvidia-vgpu-manager.run
+        checksum_algorithm: sha256
+      register: proxmox_vgpu_host_manager_stage
+
+    - name: Verify staged NVIDIA vGPU Manager artifact
+      ansible.builtin.assert:
+        that: >-
+          proxmox_vgpu_host_manager_stage.stat.checksum ==
+          (proxmox_vgpu_host_manager_sha256 | lower)
+        fail_msg: The staged NVIDIA vGPU Manager artifact SHA-256 does not match the operator-provided digest.
+
+    - name: Install verified NVIDIA vGPU Manager artifact
+      ansible.builtin.copy:
+        src: /opt/proxmox-vgpu/.nvidia-vgpu-manager.run
         dest: /opt/proxmox-vgpu/nvidia-vgpu-manager.run
+        remote_src: true
+        owner: root
+        group: root
         mode: "0755"
-        checksum: "{{ proxmox_vgpu_host_manager_sha256 }}"
+
+    - name: Calculate installed NVIDIA vGPU Manager artifact digest
+      ansible.builtin.stat:
+        path: /opt/proxmox-vgpu/nvidia-vgpu-manager.run
+        checksum_algorithm: sha256
+      register: proxmox_vgpu_host_manager_artifact
+
+    - name: Verify installed NVIDIA vGPU Manager artifact
+      ansible.builtin.assert:
+        that: >-
+          proxmox_vgpu_host_manager_artifact.stat.checksum ==
+          (proxmox_vgpu_host_manager_sha256 | lower)
+        fail_msg: The installed NVIDIA vGPU Manager artifact SHA-256 does not match the operator-provided digest.
+
+    - name: Derive NVIDIA vGPU Manager version from verified artifact
+      ansible.builtin.set_fact:
+        proxmox_vgpu_host_manager_version: >-
+          {{
+            proxmox_vgpu_host_manager_path | basename |
+            regex_search('([0-9]+\.[0-9]+\.[0-9]+)(?=-(?:vgpu-kvm|grid)\.run$)')
+          }}
+
+    - name: Require NVIDIA vGPU Manager installation version
+      ansible.builtin.assert:
+        that: proxmox_vgpu_host_manager_version is match('^[0-9]+\.[0-9]+\.[0-9]+$')
+        fail_msg: Could not derive an NVIDIA vGPU Manager version from the verified artifact path.
+
+    - name: Check installed NVIDIA vGPU Manager DKMS status
+      ansible.builtin.command:
+        argv:
+          - dkms
+          - status
+          - -m
+          - nvidia
+          - -v
+          - "{{ proxmox_vgpu_host_manager_version }}"
+          - -k
+          - "{{ ansible_facts['kernel'] }}"
+      register: proxmox_vgpu_host_manager_dkms_status
+      changed_when: false
+      failed_when: false
+
+    - name: Require NVIDIA vGPU Manager installation status
+      ansible.builtin.set_fact:
+        proxmox_vgpu_host_manager_dkms_installed: >-
+          {{
+            proxmox_vgpu_host_manager_dkms_status.stdout is
+            search('nvidia/' ~ proxmox_vgpu_host_manager_version ~ ',.*: installed')
+          }}
 
     - name: Install NVIDIA vGPU Manager
       ansible.builtin.command:
-        argv: [/opt/proxmox-vgpu/nvidia-vgpu-manager.run, --dkms, -m=kernel]
-        creates: "/var/lib/proxmox-vgpu-host/manager-{{ proxmox_vgpu_host_manager_sha256 }}"
+        argv:
+          - /opt/proxmox-vgpu/nvidia-vgpu-manager.run
+          - --dkms
+          - -m=kernel
+          - --ui=none
+          - --no-questions
+      environment:
+        TERM: dumb
       register: proxmox_vgpu_host_manager_install
       changed_when: proxmox_vgpu_host_manager_install.rc == 0
-      notify:
-        - record installed NVIDIA vGPU Manager artifact
-        - reboot Proxmox vGPU host
+      when: not proxmox_vgpu_host_manager_dkms_installed | bool
+      notify: record installed NVIDIA vGPU Manager artifact
+
+    - name: Mark reboot required after NVIDIA vGPU Manager installation
+      ansible.builtin.set_fact:
+        proxmox_vgpu_host_reboot_required: true
+      when: proxmox_vgpu_host_manager_install.changed
+
+    - name: Reboot Proxmox vGPU host after NVIDIA vGPU Manager installation
+      ansible.builtin.reboot:
+        msg: Rebooting to load the installed NVIDIA vGPU Manager
+        connect_timeout: 5
+        pre_reboot_delay: 0
+        post_reboot_delay: 10
+      when:
+        - proxmox_vgpu_host_reboot | bool
+        - proxmox_vgpu_host_reboot_required | bool

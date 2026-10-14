@@ -10,8 +10,11 @@
       - proxmox_vgpu_unlock_source_url == 'https://github.com/DualCoder/vgpu_unlock/archive/f432ffc8b7ed245df8858e9b38000d3b8f0352f4.tar.gz'
       - proxmox_vgpu_unlock_builder_directory is match('^/')
       - proxmox_vgpu_unlock_platform == 'linux/amd64'
+      - proxmox_vgpu_unlock_frida_wheel_path is match('^/')
+      - proxmox_vgpu_unlock_frida_wheel_sha256 is match('^[0-9a-f]{64}$')
+      - proxmox_vgpu_unlock_rs_source_path is match('^/')
       - proxmox_vgpu_unlock_dkms_version is match('^[0-9]+\.[0-9]+\.[0-9]+$')
     fail_msg: >-
       vGPU unlock provisioning requires an approved reboot, typed confirmation,
-      pinned source archive, absolute controller build directory, and NVIDIA
-      DKMS version.
+      pinned source archive, protected frida wheel with SHA-256, absolute
+      controller build directory, and NVIDIA DKMS version.
