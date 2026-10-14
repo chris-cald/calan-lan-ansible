@@ -1,0 +1,112 @@
+---
+- name: Validate protected PKI inputs
+  ansible.builtin.import_tasks: guard.yml
+
+- name: Stop when protected PKI apply is disabled
+  when: not self_signed_pki_apply | bool
+  ansible.builtin.debug:
+    msg: >-
+      self_signed_pki_apply is false; no protected private keys or
+      certificates were created.
+
+- name: Create protected PKI base directory
+  when: self_signed_pki_apply | bool
+  ansible.builtin.file:
+    path: "{{ self_signed_pki_base_directory }}"
+    state: directory
+    mode: "{{ self_signed_pki_directory_mode }}"
+
+- name: Create protected PKI certificate directories
+  when: self_signed_pki_apply | bool
+  ansible.builtin.file:
+    path: "{{ item.key_path | dirname }}"
+    state: directory
+    mode: "{{ self_signed_pki_directory_mode }}"
+  loop: "{{ self_signed_pki_certificates }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Generate protected private keys
+  when: self_signed_pki_apply | bool
+  no_log: true
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - genrsa
+      - -out
+      - "{{ item.key_path }}"
+      - "{{ item.key_bits | string }}"
+    creates: "{{ item.key_path }}"
+  loop: "{{ self_signed_pki_certificates }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Restrict protected private key permissions
+  when: self_signed_pki_apply | bool
+  no_log: true
+  ansible.builtin.file:
+    path: "{{ item.key_path }}"
+    mode: "{{ self_signed_pki_private_key_mode }}"
+  loop: "{{ self_signed_pki_certificates }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Generate self-signed protected certificates
+  when: self_signed_pki_apply | bool
+  no_log: true
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - req
+      - -new
+      - -x509
+      - -sha256
+      - -days
+      - "{{ item.days | string }}"
+      - -key
+      - "{{ item.key_path }}"
+      - -out
+      - "{{ item.cert_path }}"
+      - -subj
+      - "/CN={{ item.common_name }}"
+      - -addext
+      - basicConstraints=critical,CA:FALSE
+      - -addext
+      - keyUsage=critical,digitalSignature
+      - -addext
+      - extendedKeyUsage=codeSigning
+    creates: "{{ item.cert_path }}"
+  loop: "{{ self_signed_pki_certificates }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Set protected certificate permissions
+  when: self_signed_pki_apply | bool
+  ansible.builtin.file:
+    path: "{{ item.cert_path }}"
+    mode: "{{ self_signed_pki_certificate_mode }}"
+  loop: "{{ self_signed_pki_certificates }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Record protected PKI public metadata
+  when: self_signed_pki_apply | bool
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - x509
+      - -in
+      - "{{ item.cert_path }}"
+      - -noout
+      - -fingerprint
+      - -sha256
+  register: self_signed_pki_fingerprints
+  changed_when: false
+  loop: "{{ self_signed_pki_certificates }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Show protected PKI certificate fingerprints
+  when: self_signed_pki_apply | bool
+  ansible.builtin.debug:
+    var: self_signed_pki_fingerprints.results

@@ -1,0 +1,30 @@
+---
+- name: Prepare protected Talos vGPU module signing material
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  become: false
+
+  pre_tasks:
+    - name: Require protected Talos vGPU state directory
+      ansible.builtin.assert:
+        that:
+          - talos_vgpu_protected_state is defined
+          - talos_vgpu_protected_state | length > 0
+          - talos_vgpu_protected_state is match('^/')
+          - talos_vgpu_protected_state is not match('^' ~ (playbook_dir | dirname) ~ '(/|$)')
+        fail_msg: >-
+          Pass -e talos_vgpu_protected_state=/absolute/path outside this
+          checkout for protected keys, certificates, and build metadata.
+
+  roles:
+    - role: self_signed_pki
+      vars:
+        self_signed_pki_forbidden_directory: "{{ playbook_dir | dirname }}"
+        self_signed_pki_base_directory: "{{ talos_vgpu_protected_state }}/pki"
+    - role: talos_kernel_trusted_key
+      vars:
+        talos_kernel_trusted_key_forbidden_directory: "{{ playbook_dir | dirname }}"
+        talos_kernel_trusted_key_signing_key_path: "{{ talos_vgpu_protected_state }}/pki/talos-module-signing.key"
+        talos_kernel_trusted_key_signing_cert_path: "{{ talos_vgpu_protected_state }}/pki/talos-module-signing.x509"
+        talos_kernel_trusted_key_metadata_path: "{{ talos_vgpu_protected_state }}/talos-kernel-trusted-key.json"

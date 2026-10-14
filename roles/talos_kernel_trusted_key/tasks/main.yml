@@ -1,0 +1,65 @@
+---
+- name: Validate Talos trusted-key inputs
+  ansible.builtin.import_tasks: guard.yml
+
+- name: Stop when Talos trusted-key apply is disabled
+  when: not talos_kernel_trusted_key_apply | bool
+  ansible.builtin.debug:
+    msg: >-
+      talos_kernel_trusted_key_apply is false; kernel trusted key staging and
+      build steps were skipped.
+
+- name: Stage module signing certificate in Talos kernel source
+  when: talos_kernel_trusted_key_apply | bool
+  ansible.builtin.copy:
+    src: "{{ talos_kernel_trusted_key_signing_cert_path }}"
+    dest: "{{ talos_kernel_trusted_key_kernel_source_directory }}/{{ talos_kernel_trusted_key_cert_destination }}"
+    remote_src: true
+    mode: "0644"
+
+- name: Write Talos trusted module signing config fragment
+  when: talos_kernel_trusted_key_apply | bool
+  ansible.builtin.copy:
+    dest: "{{ talos_kernel_trusted_key_config_fragment_path }}"
+    mode: "0644"
+    content: |
+      CONFIG_SYSTEM_TRUSTED_KEYS="{{ talos_kernel_trusted_key_cert_destination }}"
+      CONFIG_MODULE_SIG=y
+      CONFIG_MODULE_SIG_ALL=y
+      CONFIG_MODULE_SIG_SHA512=y
+
+- name: Record Talos module signing certificate fingerprint
+  when: talos_kernel_trusted_key_apply | bool
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - x509
+      - -in
+      - "{{ talos_kernel_trusted_key_signing_cert_path }}"
+      - -noout
+      - -fingerprint
+      - -sha256
+  register: talos_kernel_trusted_key_fingerprint
+  changed_when: false
+
+- name: Write protected Talos trusted-key metadata
+  when: talos_kernel_trusted_key_apply | bool
+  no_log: true
+  ansible.builtin.copy:
+    dest: "{{ talos_kernel_trusted_key_metadata_path }}"
+    mode: "0600"
+    content: |
+      {
+        "kernel_source_directory": "{{ talos_kernel_trusted_key_kernel_source_directory }}",
+        "signing_cert_path": "{{ talos_kernel_trusted_key_signing_cert_path }}",
+        "signing_key_path": "{{ talos_kernel_trusted_key_signing_key_path }}",
+        "trusted_cert_destination": "{{ talos_kernel_trusted_key_cert_destination }}",
+        "config_fragment_path": "{{ talos_kernel_trusted_key_config_fragment_path }}",
+        "certificate_fingerprint": "{{ talos_kernel_trusted_key_fingerprint.stdout | default('') }}"
+      }
+
+- name: Run optional Talos kernel trusted-key build command
+  when: talos_kernel_trusted_key_apply | bool and talos_kernel_trusted_key_build | bool
+  ansible.builtin.command:
+    argv: "{{ talos_kernel_trusted_key_build_command }}"
+    chdir: "{{ talos_kernel_trusted_key_kernel_source_directory }}"

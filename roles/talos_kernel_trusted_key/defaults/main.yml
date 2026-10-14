@@ -1,0 +1,15 @@
+---
+talos_kernel_trusted_key_apply: false
+talos_kernel_trusted_key_forbidden_directory: "{{ playbook_dir | dirname }}"
+talos_kernel_trusted_key_confirmation: ""
+talos_kernel_trusted_key_confirmation_value: apply-talos-kernel-trusted-key
+talos_kernel_trusted_key_build: false
+talos_kernel_trusted_key_kernel_source_directory: ""
+talos_kernel_trusted_key_signing_key_path: "{{ lookup('env', 'HOME') }}/.local/state/calan-vgpu/pki/talos-module-signing.key"
+talos_kernel_trusted_key_signing_cert_path: "{{ lookup('env', 'HOME') }}/.local/state/calan-vgpu/pki/talos-module-signing.x509"
+talos_kernel_trusted_key_cert_destination: certs/calan-module-signing.x509
+talos_kernel_trusted_key_config_fragment_path: "{{ talos_kernel_trusted_key_kernel_source_directory }}/calan-module-signing.config"
+talos_kernel_trusted_key_metadata_path: "{{ lookup('env', 'HOME') }}/.local/state/calan-vgpu/talos-kernel-trusted-key.json"
+talos_kernel_trusted_key_build_command:
+  - make
+  - olddefconfig

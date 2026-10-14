@@ -1,0 +1,18 @@
+---
+self_signed_pki_apply: false
+self_signed_pki_confirmation: ""
+self_signed_pki_confirmation_value: apply-self-signed-pki
+self_signed_pki_base_directory: "{{ lookup('env', 'HOME') }}/.local/state/calan-vgpu/pki"
+self_signed_pki_forbidden_directory: "{{ playbook_dir | dirname }}"
+self_signed_pki_directory_mode: "0700"
+self_signed_pki_private_key_mode: "0600"
+self_signed_pki_certificate_mode: "0644"
+self_signed_pki_default_days: 3650
+self_signed_pki_default_key_bits: 4096
+self_signed_pki_certificates:
+  - name: talos-module-signing
+    common_name: Calan Talos module signing
+    key_path: "{{ self_signed_pki_base_directory }}/talos-module-signing.key"
+    cert_path: "{{ self_signed_pki_base_directory }}/talos-module-signing.x509"
+    days: "{{ self_signed_pki_default_days }}"
+    key_bits: "{{ self_signed_pki_default_key_bits }}"

@@ -1,0 +1,37 @@
+---
+- name: Require explicit Talos kernel trusted-key approval
+  when: talos_kernel_trusted_key_apply | bool
+  ansible.builtin.assert:
+    that:
+      - talos_kernel_trusted_key_confirmation == talos_kernel_trusted_key_confirmation_value
+      - talos_kernel_trusted_key_kernel_source_directory is match('^/')
+      - talos_kernel_trusted_key_signing_key_path is match('^/')
+      - talos_kernel_trusted_key_signing_cert_path is match('^/')
+      - talos_kernel_trusted_key_signing_key_path is not match('^' ~ talos_kernel_trusted_key_forbidden_directory ~ '(/|$)')
+      - talos_kernel_trusted_key_signing_cert_path is not match('^' ~ talos_kernel_trusted_key_forbidden_directory ~ '(/|$)')
+      - talos_kernel_trusted_key_cert_destination is match('^certs/[A-Za-z0-9._-]+\.x509$')
+      - talos_kernel_trusted_key_metadata_path is match('^/')
+      - talos_kernel_trusted_key_metadata_path is not match('^' ~ talos_kernel_trusted_key_forbidden_directory ~ '(/|$)')
+      - talos_kernel_trusted_key_build_command | length > 0
+    fail_msg: >-
+      Talos trusted-key staging requires typed confirmation, an absolute kernel
+      source directory, protected key/cert paths outside this checkout, a certs/*.x509
+      kernel destination, protected metadata path, and an explicit build command.
+
+- name: Verify protected Talos module signing material exists
+  when: talos_kernel_trusted_key_apply | bool
+  no_log: true
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  register: talos_kernel_trusted_key_material
+  loop:
+    - "{{ talos_kernel_trusted_key_signing_key_path }}"
+    - "{{ talos_kernel_trusted_key_signing_cert_path }}"
+
+- name: Fail when protected Talos module signing material is missing
+  when: talos_kernel_trusted_key_apply | bool
+  no_log: true
+  ansible.builtin.assert:
+    that:
+      - talos_kernel_trusted_key_material.results | map(attribute='stat.exists') | min
+    fail_msg: Protected Talos module signing key/certificate must exist before staging the trusted key.

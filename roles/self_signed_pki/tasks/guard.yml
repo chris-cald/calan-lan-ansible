@@ -1,0 +1,32 @@
+---
+- name: Require explicit protected PKI approval
+  when: self_signed_pki_apply | bool
+  ansible.builtin.assert:
+    that:
+      - self_signed_pki_confirmation == self_signed_pki_confirmation_value
+      - self_signed_pki_base_directory is match('^/')
+      - self_signed_pki_base_directory is not match('^' ~ self_signed_pki_forbidden_directory ~ '(/|$)')
+      - self_signed_pki_certificates | length > 0
+    fail_msg: >-
+      Protected PKI creation requires typed confirmation and an absolute
+      base directory outside this checkout.
+
+- name: Validate protected PKI certificate requests
+  when: self_signed_pki_apply | bool
+  ansible.builtin.assert:
+    that:
+      - item.name is match('^[A-Za-z0-9._-]+$')
+      - item.common_name | length > 0
+      - item.key_path is match('^/')
+      - item.cert_path is match('^/')
+      - item.key_path is not match('^' ~ self_signed_pki_forbidden_directory ~ '(/|$)')
+      - item.cert_path is not match('^' ~ self_signed_pki_forbidden_directory ~ '(/|$)')
+      - item.days | int > 0
+      - item.key_bits | int >= 2048
+    fail_msg: >-
+      Each certificate request needs a safe name, common name, absolute
+      protected key/cert paths outside the checkout, positive validity days,
+      and a key size of at least 2048 bits.
+  loop: "{{ self_signed_pki_certificates }}"
+  loop_control:
+    label: "{{ item.name }}"
