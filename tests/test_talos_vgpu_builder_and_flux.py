@@ -3,6 +3,7 @@
 
 from pathlib import Path
 import importlib.util
+import json
 import subprocess
 import tempfile
 
@@ -51,6 +52,23 @@ def test_builder_prefers_gnu_make_on_macos() -> None:
         assert builder.select_make() == "gmake"
     finally:
         builder.sys.platform, builder.shutil.which = platform, which
+
+
+def test_builder_reuses_validated_immutable_grid_extension() -> None:
+    builder = load_builder()
+    image = "ghcr.io/calan/grid-kmod-nvidia:v1@sha256:" + "4" * 64
+    calls = []
+    original_run = builder.run
+    try:
+        builder.run = lambda argv, dry_run=False: calls.append((argv, dry_run))
+        with tempfile.TemporaryDirectory() as directory:
+            result = Path(directory) / "result.json"
+            result.write_text(json.dumps({"kernel_image": "registry.example.invalid/calan/kernel:v1@sha256:" + "1" * 64}))
+            builder.reuse_grid_extension(result, image)
+            assert json.loads(result.read_text())["extension_image"] == image
+    finally:
+        builder.run = original_run
+    assert calls == [(["crane", "manifest", image], False)]
 
 
 def test_builder_rejects_public_nvidia_extension_outputs() -> None:

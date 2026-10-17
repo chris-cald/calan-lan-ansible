@@ -19,12 +19,13 @@ that point back at the public `nonfree-kmod-nvidia-*` or
 at `BUILD_RESULT_PATH` containing immutable `kernel_image`, `extension_image`,
 and `installer_image` OCI references using `@sha256:` digests.
 
-The least-risky GRID route is bounded: first add/verify only the protected
-extensions-fork target that stages `VGPU_DRIVER_PATH` and builds the GRID module
-package, then run the dry run below. Do not run a full Talos kernel-tree
-`make LLVM=1 -j$(nproc) modules` just to manufacture `Module.symvers`; use the
-protected Talos/pkgs build target that already emits the signed kernel/module
-metadata, or stop and capture the exact missing protected target.
+The least-risky GRID route may reuse a caller-supplied immutable GRID
+extension image after verifying its digest reference through the registry. This
+is profile-independent: host mediated-device profile selection does not change
+the Talos guest driver. Without that image, the protected extensions fork must
+stage `VGPU_DRIVER_PATH` and build the GRID module package. Do not run a full
+Talos kernel-tree `make LLVM=1 -j$(nproc) modules` just to manufacture
+`Module.symvers`.
 
 The flat protected manifest retains `guest_driver_artifact_sha256` and
 `nvenc_patch_enabled`, validated by
@@ -39,6 +40,8 @@ builder_workspace: /protected/talos-vgpu-builder
 builder_registry: registry.example.invalid/calan
 build_result_path: /protected/talos-vgpu-builder/result.json
 extension_output_path: /protected/talos-vgpu-extension.json
+# Optional: skips the extensions-fork build target.
+grid_extension_image: ghcr.io/owner/grid-kmod-nvidia@sha256:IMAGE_DIGEST
 ```
 
 Build only on the protected builder. On macOS, install Homebrew GNU make
@@ -50,8 +53,9 @@ python3 talos/vgpu-extension/build.py /absolute/path/vgpu-compatibility.yml
 ```
 
 Use `--dry-run` to print the bounded Git and make commands. The builder checks
-the guest-driver SHA-256, checks out both exact commits, requires immutable
-output references, verifies them through the builder's Podman registry auth,
+the guest-driver SHA-256, checks out the exact Talos commit (and extensions
+commit when building it), requires immutable output references, verifies them
+through the builder's Podman registry auth,
 and records the result outside Git. When NVENC is enabled, it downloads the
 HTTPS patch, verifies its declared SHA-256, and passes its path, digest, and
 revision to the protected fork. It never builds on a Talos node.

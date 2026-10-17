@@ -52,6 +52,17 @@ def select_make() -> str:
     return "gmake" if shutil.which("gmake") else "make"
 
 
+def reuse_grid_extension(result_path: Path, image: str, dry_run: bool = False) -> None:
+    if not image.startswith("ghcr.io/") or not DIGEST_REF.fullmatch(image) or PUBLIC_NVIDIA_EXTENSION.search(image):
+        raise ValueError("grid_extension_image must be an immutable non-public GRID image in GHCR")
+    run(["crane", "manifest", image], dry_run)
+    if dry_run:
+        return
+    result = json.loads(result_path.read_text()) if result_path.exists() else {}
+    result["extension_image"] = image
+    result_path.write_text(json.dumps(result, indent=2) + "\n")
+
+
 def run(argv: list[str], dry_run: bool = False) -> None:
     print("+", shlex.join(argv))
     if not dry_run:
@@ -149,8 +160,11 @@ def main() -> int:
         if not args.dry_run:
             verify_sha256(nvenc_patch_path, values["nvenc_patch_sha256"])
 
+    grid_extension_image = values.get("grid_extension_image", "")
     talos = checkout(workspace, "talos", values["talos_source_url"], values["talos_source_revision"], args.dry_run)
-    extensions = checkout(workspace, "extensions", values["extensions_source_url"], values["extensions_source_revision"], args.dry_run)
+    extensions = None
+    if not grid_extension_image:
+        extensions = checkout(workspace, "extensions", values["extensions_source_url"], values["extensions_source_revision"], args.dry_run)
     image_tag = values["talos_version"]
     common = [
         f"REGISTRY={values['builder_registry']}",
@@ -175,7 +189,10 @@ def main() -> int:
     # The protected forks must implement these targets and write BUILD_RESULT_PATH.
     make = select_make()
     run([make, "-C", str(talos), "vgpu-kernel", *common], args.dry_run)
-    run([make, "-C", str(extensions), "vgpu-extension", *common], args.dry_run)
+    if grid_extension_image:
+        reuse_grid_extension(result_path, grid_extension_image, args.dry_run)
+    else:
+        run([make, "-C", str(extensions), "vgpu-extension", *common], args.dry_run)
     run([make, "-C", str(talos), "vgpu-imager", *common], args.dry_run)
     if args.dry_run:
         return 0
