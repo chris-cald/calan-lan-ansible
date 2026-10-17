@@ -217,7 +217,9 @@ prompt_pattern() {
 prompt_numbered_choice() {
   local label=$1 options=$2 choice index
   local -a values
-  mapfile -t values <<<"$options"
+  while IFS= read -r choice; do
+    [[ -n "$choice" ]] && values+=("$choice")
+  done <<<"$options"
   for index in "${!values[@]}"; do
     printf '[%d] %s\n' "$((index + 1))" "${values[index]}" >&2
   done
@@ -428,8 +430,20 @@ discover_mdev_inputs() {
   if [[ -n "$types" && "$types" != *$'\n'* ]]; then
     DISCOVERED_MDEV_TYPE=$types
   else
-    [[ -n "$types" ]] && printf 'Multiple NVIDIA vGPU profiles found; select its number:\n' >&2
-    DISCOVERED_MDEV_TYPE=$(prompt_numbered_choice 'Mediated-device profile type' "$types")
+    local configured_type=''
+    if [[ -r "$PROXMOX_VGPU_MDEV_VARS" ]]; then
+      configured_type=$(sed -nE 's/^[[:space:]]*proxmox_vgpu_mdev_type:[[:space:]]*//p' "$PROXMOX_VGPU_MDEV_VARS" | head -n 1)
+      configured_type=${configured_type#\'}
+      configured_type=${configured_type%\'}
+      configured_type=${configured_type#\"}
+      configured_type=${configured_type%\"}
+    fi
+    if [[ "$types" == *$'\n'"$configured_type"$'\n'* || "$types" == "$configured_type" || "$types" == "$configured_type"$'\n'* || "$types" == *$'\n'"$configured_type" ]]; then
+      DISCOVERED_MDEV_TYPE=$configured_type
+    else
+      [[ -n "$types" ]] && printf 'Multiple NVIDIA vGPU profiles found; select its number:\n' >&2
+      DISCOVERED_MDEV_TYPE=$(prompt_numbered_choice 'Mediated-device profile type' "$types")
+    fi
   fi
   capture ssh "$PROXMOX_SSH_TARGET" "lspci -nns '$DISCOVERED_MDEV_PARENT'"
   DISCOVERED_GPU_MODEL=$CAPTURED_OUTPUT

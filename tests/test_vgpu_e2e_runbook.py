@@ -35,6 +35,7 @@ class VgpuE2ERunbookTests(unittest.TestCase):
         self.assertIn("No NVIDIA mediated-device parent is exposed", content)
         self.assertIn("capture ssh \"$PROXMOX_SSH_TARGET\" \"mdevctl types --parent '$DISCOVERED_MDEV_PARENT'\"", content)
         self.assertNotIn("mdevctl types --parent '$DISCOVERED_MDEV_PARENT' | sed", content)
+        self.assertNotIn("mapfile", content)
         self.assertIn("driver_branch_from_artifact", content)
         self.assertIn("generate_mdev_uuid", content)
         self.assertIn("discover_proxmox_version", content)
@@ -172,6 +173,7 @@ class VgpuE2ERunbookTests(unittest.TestCase):
             env_file = temp / "runbook.env"
             for name in ("inventory.ini", "mdev.yml", "compat.yml", "build.json", "vgpu.tfvars"):
                 (temp / name).write_text("stub\n")
+            (temp / "mdev.yml").write_text("proxmox_vgpu_mdev_type: 'nvidia-230'\n")
             relative_inventory = os.path.relpath(temp / "inventory.ini", ROOT)
             (temp / "host.yml").write_text(
                 "proxmox_vgpu_host_manager_path: '/protected/NVIDIA-Linux-x86_64-580.65.05-vgpu-kvm.run'\n"
@@ -239,14 +241,16 @@ class VgpuE2ERunbookTests(unittest.TestCase):
             no_provider_run = subprocess.run(
                 ["bash", SCRIPT, "--env", str(no_provider_env)],
                 cwd=ROOT,
-                env=env,
+                env=env | {"VGPU_FAKE_MULTI_MDEV": "1"},
                 capture_output=True,
                 text=True,
             )
             self.assertEqual(no_provider_run.returncode, 0, no_provider_run.stderr + no_provider_run.stdout)
+            self.assertIn("Discovered vGPU profile: nvidia-230", no_provider_run.stdout)
             self.assertNotIn("--become-password-file", log.read_text())
 
             log.write_text("")
+            (temp / "mdev.yml").write_text("stub\n")
             numbered_selection = subprocess.run(
                 ["bash", SCRIPT, "--env", str(env_file)],
                 cwd=ROOT,
