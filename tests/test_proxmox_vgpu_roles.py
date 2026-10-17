@@ -98,6 +98,7 @@ def test_mdev_role_is_separate_and_idempotent() -> None:
     assert "proxmox_vgpu_mdev_type" in guard
     assert "proxmox_vgpu_mdev_uuid" in guard
     assert "- define" in tasks
+    assert "proxmox_vgpu_mdev_definition.stdout | trim | length == 0" in tasks
     assert "start, --uuid" in tasks
 
 
