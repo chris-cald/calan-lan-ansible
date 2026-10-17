@@ -42,6 +42,17 @@ def load_builder():
     return module
 
 
+def test_builder_prefers_gnu_make_on_macos() -> None:
+    builder = load_builder()
+    platform, which = builder.sys.platform, builder.shutil.which
+    try:
+        builder.sys.platform = "darwin"
+        builder.shutil.which = lambda command: "/opt/homebrew/bin/gmake" if command == "gmake" else None
+        assert builder.select_make() == "gmake"
+    finally:
+        builder.sys.platform, builder.shutil.which = platform, which
+
+
 def test_builder_rejects_public_nvidia_extension_outputs() -> None:
     builder = load_builder()
     result = {

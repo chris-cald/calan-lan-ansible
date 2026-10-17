@@ -8,6 +8,7 @@ import hashlib
 import json
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -41,6 +42,14 @@ def load(path: Path) -> dict[str, str]:
             key, value = line.split(":", 1)
             values[key.strip()] = value.strip().strip("\"'")
     return values
+
+
+def select_make() -> str:
+    if sys.platform == "darwin":
+        if shutil.which("gmake"):
+            return "gmake"
+        raise ValueError("Install GNU make (gmake) before building Talos vGPU artifacts on macOS")
+    return "gmake" if shutil.which("gmake") else "make"
 
 
 def run(argv: list[str], dry_run: bool = False) -> None:
@@ -164,9 +173,10 @@ def main() -> int:
             ]
         )
     # The protected forks must implement these targets and write BUILD_RESULT_PATH.
-    run(["make", "-C", str(talos), "vgpu-kernel", *common], args.dry_run)
-    run(["make", "-C", str(extensions), "vgpu-extension", *common], args.dry_run)
-    run(["make", "-C", str(talos), "vgpu-imager", *common], args.dry_run)
+    make = select_make()
+    run([make, "-C", str(talos), "vgpu-kernel", *common], args.dry_run)
+    run([make, "-C", str(extensions), "vgpu-extension", *common], args.dry_run)
+    run([make, "-C", str(talos), "vgpu-imager", *common], args.dry_run)
     if args.dry_run:
         return 0
 

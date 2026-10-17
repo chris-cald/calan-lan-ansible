@@ -41,7 +41,9 @@ build_result_path: /protected/talos-vgpu-builder/result.json
 extension_output_path: /protected/talos-vgpu-extension.json
 ```
 
-Build only on the protected builder:
+Build only on the protected builder. On macOS, install Homebrew GNU make
+(`gmake`); Apple’s bundled GNU Make 3.81 cannot parse the upstream extensions
+v1.14 Makefile. The builder selects `gmake` automatically on macOS.
 
 ```sh
 python3 talos/vgpu-extension/build.py /absolute/path/vgpu-compatibility.yml
