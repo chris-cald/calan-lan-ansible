@@ -528,7 +528,7 @@ EOF
 }
 
 collect_tfvars() {
-  local destination=$1 endpoint token insecure node template vm name parent uuid
+  local destination=$1 endpoint token insecure node template vm name parent type
   endpoint=$(prompt_pattern 'Proxmox API HTTPS endpoint' '^https://')
   token=$(prompt_secret 'Proxmox API token')
   insecure=$(prompt_pattern 'Allow insecure Proxmox TLS (true or false)' '^(true|false)$' false)
@@ -537,7 +537,7 @@ collect_tfvars() {
   vm=$(prompt_pattern 'Disposable vGPU VM ID' '^[0-9]+$')
   name=$(prompt_value 'Disposable vGPU VM name' vgpu-talos-test)
   parent=$(yaml_scalar "$PROXMOX_VGPU_MDEV_VARS" proxmox_vgpu_mdev_parent)
-  uuid=$(yaml_scalar "$PROXMOX_VGPU_MDEV_VARS" proxmox_vgpu_mdev_uuid)
+  type=$(yaml_scalar "$PROXMOX_VGPU_MDEV_VARS" proxmox_vgpu_mdev_type)
   write_new_private_file "$destination" <<EOF
 proxmox_endpoint = $(hcl_quote "$endpoint")
 proxmox_api_token = $(hcl_quote "$token")
@@ -548,7 +548,8 @@ vgpu_test_node_name = $(hcl_quote "$node")
 vgpu_test_template_vm_id = $template
 vgpu_test_vm_id = $vm
 vgpu_test_vm_name = $(hcl_quote "$name")
-vgpu_mdev_uuid = $(hcl_quote "$uuid")
+# ponytail: the Proxmox provider's mdev field expects the profile type, not an mdevctl UUID.
+vgpu_mdev_uuid = $(hcl_quote "$type")
 vgpu_parent_pci_device = $(hcl_quote "$parent")
 EOF
 }
@@ -762,14 +763,9 @@ header "build immutable Talos vGPU artifacts"
 confirm_mutation 'Build and push the protected Talos kernel, extension, and installer?'
 run python3 talos/vgpu-extension/build.py "$VGPU_COMPAT_MANIFEST"
 
-header "create Proxmox mediated device"
-confirm_mutation 'Create the guarded persistent mediated device?'
-run env ANSIBLE_INJECT_FACTS_AS_VARS=False ansible-playbook "${ANSIBLE_BECOME_ARGS[@]+"${ANSIBLE_BECOME_ARGS[@]}"}" -i "$PROXMOX_VGPU_INVENTORY" playbooks/proxmox-vgpu.yml \
-  -e "proxmox_vgpu_inventory=$PROXMOX_VGPU_INVENTORY" \
-  -e @"$PROXMOX_VGPU_MDEV_VARS" \
-  -e proxmox_vgpu_mdev_apply=true \
-  -e proxmox_vgpu_mdev_confirmation=apply-proxmox-vgpu-mdev
-run ssh "$PROXMOX_SSH_TARGET" 'systemctl is-active nvidia-vgpud nvidia-vgpu-mgr; mdevctl types; mdevctl list --defined'
+header "validate Proxmox mediated-device profile"
+printf 'Proxmox VM will own the selected mediated device; persistent mdevctl definitions are not used for one-slot profiles.\n'
+run ssh "$PROXMOX_SSH_TARGET" 'systemctl is-active nvidia-vgpud nvidia-vgpu-mgr; mdevctl types'
 
 header "plan disposable vGPU VM"
 printf 'The protected tfvars must set vgpu_test_apply=true and vgpu_test_confirmation=apply-disposable-vgpu-test.\n'

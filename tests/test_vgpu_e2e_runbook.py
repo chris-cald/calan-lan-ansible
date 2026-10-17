@@ -17,7 +17,9 @@ class VgpuE2ERunbookTests(unittest.TestCase):
         content = SCRIPT.read_text()
         self.assertIn("proxmox_vgpu_host_confirmation=apply-proxmox-vgpu-host", content)
         self.assertIn("proxmox_vgpu_unlock_confirmation=apply-proxmox-vgpu-unlock", content)
-        self.assertIn("proxmox_vgpu_mdev_confirmation=apply-proxmox-vgpu-mdev", content)
+        self.assertNotIn("proxmox_vgpu_mdev_confirmation=apply-proxmox-vgpu-mdev", content)
+        self.assertIn("Proxmox VM will own the selected mediated device", content)
+        self.assertIn("mdev field expects the profile type", content)
         self.assertIn("apply-disposable-vgpu-test", content)
         self.assertIn("apply-disposable-vgpu-talos", content)
         self.assertIn("flux bootstrap git", content)
@@ -59,7 +61,7 @@ class VgpuE2ERunbookTests(unittest.TestCase):
         content = SCRIPT.read_text()
         empty_expansion = '"${ANSIBLE_BECOME_ARGS[@]+"${ANSIBLE_BECOME_ARGS[@]}"}"'
         self.assertNotIn('"${ANSIBLE_BECOME_ARGS[@]-}"', content)
-        self.assertGreaterEqual(content.count(empty_expansion), 7)
+        self.assertGreaterEqual(content.count(empty_expansion), 6)
 
     def test_collect_inputs_generates_missing_host_vars_without_overwriting_existing_files(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -227,7 +229,7 @@ class VgpuE2ERunbookTests(unittest.TestCase):
             self.assertIn("ansible.builtin.ping", commands)
             self.assertIn(f"-i {temp.resolve() / 'inventory.ini'}", commands)
             self.assertNotIn("--ask-become-pass", commands)
-            self.assertEqual(commands.count("ansible-playbook False"), 2)
+            self.assertEqual(commands.count("ansible-playbook False"), 1)
             self.assertNotIn("proxmox_vgpu_unlock_apply=true", commands)
             self.assertFalse((temp / "unlock.yml").exists())
             self.assertIn("mdev_bus", commands)
