@@ -145,6 +145,7 @@ def test_provision_accepts_flat_or_grouped_ipv4_outputs() -> None:
     spec.loader.exec_module(module)
     assert module.select_dhcp_address([["127.0.0.1"], ["10.10.0.197"]]) == "10.10.0.197"
     assert module.select_dhcp_address(["127.0.0.1", "10.10.0.197"]) == "10.10.0.197"
+    assert module.select_dhcp_address([["10.10.0.182"], ["10.244.0.0", "10.244.0.1"]]) == "10.10.0.182"
 
 
 def test_tofu_vgpu_hostpci_uses_provider_schema_names() -> None:

@@ -17,6 +17,8 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[2]
 CONFIRMATION = "apply-disposable-vgpu-talos"
 DIGEST_REF = re.compile(r"^.+@sha256:[0-9a-fA-F]{64}$")
+# ponytail: assumes Talos's default pod CIDR; make this protected input for custom CNI ranges.
+TALOS_DEFAULT_POD_CIDR = ipaddress.ip_network("10.244.0.0/16")
 RECORD_KEYS = (
     "PVE_NODE",
     "VGPU_VM_ID",
@@ -47,6 +49,7 @@ def select_dhcp_address(address_groups: list[list[str]]) -> str:
                 or address.is_link_local
                 or address.is_multicast
                 or address.is_unspecified
+                or address in TALOS_DEFAULT_POD_CIDR
             ):
                 candidates.add(str(address))
     if len(candidates) != 1:
