@@ -71,6 +71,11 @@ PROXMOX_VGPU_UNLOCK_VARS=${PROXMOX_VGPU_UNLOCK_VARS:-$VGPU_PRIVATE_DIR/ansible/v
 PROXMOX_VGPU_MDEV_VARS=${PROXMOX_VGPU_MDEV_VARS:-$VGPU_PRIVATE_DIR/ansible/vgpu-mdev.yml}
 VGPU_TFVARS=${VGPU_TFVARS:-$VGPU_PRIVATE_DIR/tofu/vgpu-test.tfvars}
 PROXMOX_SSH_TARGET=${PROXMOX_SSH_TARGET:-}
+PROXMOX_VGPU_NODE=${PROXMOX_VGPU_NODE:-}
+NETBOX_URL=${NETBOX_URL:-}
+NETBOX_TOKEN=${NETBOX_TOKEN:-}
+NETBOX_PROXMOX_DEVICE=${NETBOX_PROXMOX_DEVICE:-}
+NETBOX_VGPU_INVENTORY=${NETBOX_VGPU_INVENTORY:-$VGPU_PRIVATE_DIR/inventory/netbox-proxmox-vgpu.ini}
 FLUX_GIT_URL=${FLUX_GIT_URL:-}
 FLUX_GIT_BRANCH=${FLUX_GIT_BRANCH:-main}
 FLUX_GIT_PRIVATE_KEY_FILE=${FLUX_GIT_PRIVATE_KEY_FILE:-}
@@ -85,7 +90,8 @@ TALOSCONFIG=${TALOSCONFIG:-}
 
 export REPO VGPU_PRIVATE_DIR TF_DATA_DIR VGPU_TOFU_STATE VGPU_TOFU_PLAN VGPU_RUN_DIRECTORY
 export VGPU_COMPAT_MANIFEST VGPU_BUILD_RECORD PROXMOX_VGPU_INVENTORY PROXMOX_VGPU_HOST_VARS
-export PROXMOX_VGPU_UNLOCK_VARS PROXMOX_VGPU_MDEV_VARS VGPU_TFVARS PROXMOX_SSH_TARGET
+export PROXMOX_VGPU_UNLOCK_VARS PROXMOX_VGPU_MDEV_VARS VGPU_TFVARS PROXMOX_SSH_TARGET PROXMOX_VGPU_NODE
+export NETBOX_URL NETBOX_PROXMOX_DEVICE NETBOX_VGPU_INVENTORY
 export FLUX_GIT_URL FLUX_GIT_BRANCH FLUX_GIT_PRIVATE_KEY_FILE FLUX_NAMESPACE FLUX_SOURCE_NAME
 export VGPU_FLUX_KUSTOMIZATION VGPU_NAMESPACE VGPU_NODE_LABEL VGPU_JOIN_MACHINE_CONFIG VGPU_SECRETS
 
@@ -137,6 +143,54 @@ require_file() {
   done
 }
 
+absolute_file_path() {
+  local path=$1 directory
+  directory=$(cd -P -- "$(dirname -- "$path")" && pwd)
+  printf '%s/%s\n' "$directory" "$(basename -- "$path")"
+}
+
+netbox_failure_reason() {
+  local message=$1
+  if [[ "$message" =~ HTTP\ Error\ ([0-9]{3}) ]]; then
+    printf 'HTTP %s' "${BASH_REMATCH[1]}"
+  elif [[ "$message" == *'expected one active NetBox device'* ]]; then
+    printf 'no unique active device'
+  elif [[ "$message" == *'timed out'* ]]; then
+    printf 'timeout'
+  else
+    printf 'unavailable'
+  fi
+}
+
+resolve_proxmox_target() {
+  local fallback_inventory=$PROXMOX_VGPU_INVENTORY resolved_node resolver_output reason
+
+  if [[ -n "$NETBOX_URL$NETBOX_TOKEN$NETBOX_PROXMOX_DEVICE" ]]; then
+    if [[ -n "$NETBOX_URL" && -n "$NETBOX_TOKEN" && -n "$NETBOX_PROXMOX_DEVICE" ]]; then
+      if resolver_output=$(NETBOX_TOKEN="$NETBOX_TOKEN" python3 "$REPO/scripts/netbox_vgpu_inventory.py" \
+        --url "$NETBOX_URL" --device "$NETBOX_PROXMOX_DEVICE" \
+        --output "$NETBOX_VGPU_INVENTORY" 2>&1); then
+        resolved_node=$resolver_output
+        [[ "$resolved_node" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ ]] || fail "NetBox returned an unsafe Proxmox device name."
+        PROXMOX_VGPU_INVENTORY=$NETBOX_VGPU_INVENTORY
+        PROXMOX_VGPU_NODE=$resolved_node
+        PROXMOX_SSH_TARGET=$resolved_node
+        printf 'Using NetBox inventory for %s.\n' "$resolved_node"
+        return
+      fi
+      reason=$(netbox_failure_reason "$resolver_output")
+    else
+      reason='configuration incomplete'
+    fi
+    printf 'NetBox resolution failed (%s); using protected local inventory.\n' "$reason"
+  fi
+
+  PROXMOX_VGPU_INVENTORY=$fallback_inventory
+  require_value PROXMOX_VGPU_NODE 'Protected Proxmox node name'
+  require_value PROXMOX_SSH_TARGET 'Proxmox SSH target or protected SSH alias'
+  printf 'Using protected local inventory for %s.\n' "$PROXMOX_VGPU_NODE"
+}
+
 prompt_value() {
   local label=$1 default=${2:-} value
   while :; do
@@ -157,6 +211,23 @@ prompt_pattern() {
     value=$(prompt_value "$label" "$default")
     [[ "$value" =~ $pattern ]] && { printf '%s' "$value"; return; }
     printf '%s has an invalid format.\n' "$label" >&2
+  done
+}
+
+prompt_numbered_choice() {
+  local label=$1 options=$2 choice index
+  local -a values
+  mapfile -t values <<<"$options"
+  for index in "${!values[@]}"; do
+    printf '[%d] %s\n' "$((index + 1))" "${values[index]}" >&2
+  done
+  while :; do
+    read -r -p "$label [1-${#values[@]}]: " choice || fail "No value supplied for $label."
+    [[ "$choice" =~ ^[0-9]+$ ]] && ((choice >= 1 && choice <= ${#values[@]})) && {
+      printf '%s' "${values[choice - 1]}"
+      return
+    }
+    printf 'Select a number from 1 to %d.\n' "${#values[@]}" >&2
   done
 }
 
@@ -352,13 +423,13 @@ discover_mdev_inputs() {
     printf 'Multiple NVIDIA mdev parents found:\n%s\n' "$candidates" >&2
     DISCOVERED_MDEV_PARENT=$(prompt_pattern 'Mediated-device parent PCI address' '^[[:xdigit:].:]+$')
   fi
-  capture ssh "$PROXMOX_SSH_TARGET" "mdevctl types --parent '$DISCOVERED_MDEV_PARENT' | sed -nE 's/^[[:space:]]*(nvidia-[[:alnum:]_.-]+)[[:space:]]*$/\\1/p' | sort -u"
-  types=$(printf '%s\n' "$CAPTURED_OUTPUT" | sed '/^$/d')
+  capture ssh "$PROXMOX_SSH_TARGET" "mdevctl types --parent '$DISCOVERED_MDEV_PARENT'"
+  types=$(printf '%s\n' "$CAPTURED_OUTPUT" | sed -nE 's/^[[:space:]]*(nvidia-[[:alnum:]_.-]+)[[:space:]]*$/\1/p' | sort -u)
   if [[ -n "$types" && "$types" != *$'\n'* ]]; then
     DISCOVERED_MDEV_TYPE=$types
   else
-    [[ -n "$types" ]] && printf 'Multiple NVIDIA vGPU profiles found:\n%s\n' "$types" >&2
-    DISCOVERED_MDEV_TYPE=$(prompt_value 'Mediated-device profile type')
+    [[ -n "$types" ]] && printf 'Multiple NVIDIA vGPU profiles found; select its number:\n' >&2
+    DISCOVERED_MDEV_TYPE=$(prompt_numbered_choice 'Mediated-device profile type' "$types")
   fi
   capture ssh "$PROXMOX_SSH_TARGET" "lspci -nns '$DISCOVERED_MDEV_PARENT'"
   DISCOVERED_GPU_MODEL=$CAPTURED_OUTPUT
@@ -509,6 +580,13 @@ run() {
   "$@"
 }
 
+verify_ansible_connectivity() {
+  header "Verify Ansible SSH connectivity"
+  if ! run env ANSIBLE_INJECT_FACTS_AS_VARS=False ansible -i "$PROXMOX_VGPU_INVENTORY" all -m ansible.builtin.ping -o; then
+    fail "Ansible SSH authentication failed. Load the encrypted key into ssh-agent (for example: ssh-add ~/.ssh/id_ed25519) and rerun."
+  fi
+}
+
 verify_become_access() {
   [[ -n "$BECOME_PASSWORD_FILE" ]] || return 0
   header "Verify Ansible become access"
@@ -604,19 +682,22 @@ header "controller prerequisites"
 [[ -d "$REPO" ]] || fail "REPO is not a directory: $REPO"
 cd "$REPO"
 mkdir -p "$TF_DATA_DIR" "$(dirname "$VGPU_TOFU_STATE")" "$(dirname "$VGPU_TOFU_PLAN")"
-require_value PROXMOX_SSH_TARGET 'Proxmox SSH target or protected SSH alias'
+resolve_proxmox_target
+unset NETBOX_TOKEN
 collect_initial_input_files
 if ((COLLECT_INPUTS)); then
   printf 'Host-independent protected inputs are present; mdev, compatibility, and Tofu inputs are discovered after the Manager stage. No deployment commands were run.\n'
   exit 0
 fi
 require_file PROXMOX_VGPU_INVENTORY 'Protected Proxmox inventory path'
+PROXMOX_VGPU_INVENTORY=$(absolute_file_path "$PROXMOX_VGPU_INVENTORY")
 require_file PROXMOX_VGPU_HOST_VARS 'Protected vGPU host variables path'
 for command in ansible ansible-playbook tofu flux kubectl talosctl python3 ssh; do
   command -v "$command" >/dev/null 2>&1 || fail "Required command is unavailable: $command"
 done
 run git diff --check
 flux bootstrap --help >/dev/null 2>&1 || fail "The installed flux command is not the Flux CD CLI. Install Flux CD CLI before continuing."
+verify_ansible_connectivity
 verify_become_access
 
 header "review Proxmox vGPU Manager compatibility"
@@ -680,7 +761,7 @@ header "plan disposable vGPU VM"
 printf 'The protected tfvars must set vgpu_test_apply=true and vgpu_test_confirmation=apply-disposable-vgpu-test.\n'
 run tofu -chdir="$REPO/tofu/vgpu-test" init -backend=false -input=false
 run tofu -chdir="$REPO/tofu/vgpu-test" validate
-run tofu -chdir="$REPO/tofu/vgpu-test" plan -input=false -state="$VGPU_TOFU_STATE" -var-file="$VGPU_TFVARS" -out="$VGPU_TOFU_PLAN"
+run tofu -chdir="$REPO/tofu/vgpu-test" plan -input=false -state="$VGPU_TOFU_STATE" -var-file="$VGPU_TFVARS" -var="vgpu_test_node_name=$PROXMOX_VGPU_NODE" -out="$VGPU_TOFU_PLAN"
 run tofu -chdir="$REPO/tofu/vgpu-test" show "$VGPU_TOFU_PLAN"
 
 header "create disposable vGPU VM"
@@ -714,6 +795,7 @@ run "${provision_args[@]}"
 # The lifecycle helper owns these generated values.
 # shellcheck disable=SC1090,SC1091
 source "$VGPU_RUN_DIRECTORY/vgpu-e2e.env"
+[[ "$PVE_NODE" == "$PROXMOX_VGPU_NODE" ]] || fail "OpenTofu returned Proxmox node $PVE_NODE, expected resolved node $PROXMOX_VGPU_NODE."
 export KUBECONFIG TALOSCONFIG TALOS_ENDPOINT TALOS_NODE K8S_NODE
 run talosctl --talosconfig "$TALOSCONFIG" --endpoints "$TALOS_ENDPOINT" --nodes "$TALOS_NODE" health --wait-timeout=10m
 KUBERNETES_CHECKPOINT_REACHED=1

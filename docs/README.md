@@ -21,6 +21,8 @@ Repository-owned operational and engineering contracts:
   self-signed module-signing key management and Talos trusted-key staging.
 - [Platform orchestration](platform-orchestration.md) — staged SSH bootstrap,
   existing-node validation, optional vGPU, and OpenTofu Talos handoff.
+- [Storage and zpool migration](storage-zpool-migration.md) — minimal operator
+  runbook for moving existing data pools to `pve-836-01` after vGPU/Plex proof.
 - [ADR 0001: Proxmox/NetBox integration boundary](adr/0001-proxmox-netbox-integration-boundary.md) —
   Proxmox-direct provisioning with NetBox as inventory/IPAM consumer, not the
   provisioning control plane.

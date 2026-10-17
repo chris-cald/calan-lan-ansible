@@ -5,7 +5,9 @@ caller-created mediated device only when all protected inputs are supplied and
 `vgpu_test_confirmation=apply-disposable-vgpu-test`.
 
 Keep endpoint, token, node, template, VM ID, PCI identifier, mdev UUID, state,
-and plans outside Git. Run from the protected controller:
+and plans outside Git. The vGPU E2E wrapper resolves the node from NetBox or
+its protected fallback and overrides `vgpu_test_node_name`; direct use must set
+that variable explicitly. Run from the protected controller:
 
 ```sh
 tofu init -backend=false

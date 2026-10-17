@@ -33,6 +33,8 @@ class VgpuE2ERunbookTests(unittest.TestCase):
         self.assertIn("find /sys/class/mdev_bus", content)
         self.assertNotIn("for path in /sys/class/mdev_bus/*", content)
         self.assertIn("No NVIDIA mediated-device parent is exposed", content)
+        self.assertIn("capture ssh \"$PROXMOX_SSH_TARGET\" \"mdevctl types --parent '$DISCOVERED_MDEV_PARENT'\"", content)
+        self.assertNotIn("mdevctl types --parent '$DISCOVERED_MDEV_PARENT' | sed", content)
         self.assertIn("driver_branch_from_artifact", content)
         self.assertIn("generate_mdev_uuid", content)
         self.assertIn("discover_proxmox_version", content)
@@ -47,6 +49,9 @@ class VgpuE2ERunbookTests(unittest.TestCase):
         self.assertIn('get kustomizations.kustomize.toolkit.fluxcd.io', content)
         self.assertIn("KUBERNETES_CHECKPOINT_REACHED", content)
         self.assertIn("journalctl -u nvidia-vgpud -u nvidia-vgpu-mgr -b --no-pager -n 100", content)
+        self.assertIn("netbox_vgpu_inventory.py", content)
+        self.assertIn("NetBox resolution failed (%s); using protected local inventory", content)
+        self.assertIn('-var="vgpu_test_node_name=$PROXMOX_VGPU_NODE"', content)
         self.assertNotIn("sudo -n journalctl", content)
 
     def test_collect_inputs_generates_missing_host_vars_without_overwriting_existing_files(self) -> None:
@@ -110,6 +115,7 @@ class VgpuE2ERunbookTests(unittest.TestCase):
             self._fake(
                 fake_bin / "ansible",
                 '#!/usr/bin/env bash\nprintf "ansible %s\\n" "$*" >> "$VGPU_FAKE_LOG"\n'
+                'if [[ "$*" == *"ansible.builtin.ping"* && "${VGPU_FAKE_FAIL_PING:-0}" == 1 ]]; then exit 42; fi\n'
                 'if [[ "$*" == *"dkms status -m nvidia"* ]]; then echo "nvidia/570.148.06, 6.8.0-1-pve, x86_64: installed"; fi\n',
             )
             self._fake(
@@ -118,7 +124,7 @@ class VgpuE2ERunbookTests(unittest.TestCase):
                 'case "$*" in\n'
                 '  *"dkms status -m nvidia"*) echo "nvidia/570.148.06, 6.8.0-1-pve, x86_64: installed" ;;\n'
                 '  *"/sys/class/mdev_bus"*) [[ "${VGPU_FAKE_NO_MDEV:-0}" == 1 ]] || echo "0000:01:00.0" ;;\n'
-                '  *"mdevctl types --parent"*) echo "  nvidia-123" ;;\n'
+                '  *"mdevctl types --parent"*) if [[ -n "${VGPU_FAKE_PROFILES:-}" ]]; then IFS=, read -r -a profiles <<< "$VGPU_FAKE_PROFILES"; for profile in "${profiles[@]}"; do printf "  %s\\n    Name: Test %s\\n    Available instances: 1\\n" "$profile" "$profile"; done; elif [[ "${VGPU_FAKE_MULTI_MDEV:-0}" == 1 ]]; then printf "  nvidia-123\\n    Name: Test 1Q\\n    Available instances: 2\\n  nvidia-230\\n    Name: Test 2Q\\n    Available instances: 1\\n"; else echo "  nvidia-123"; fi ;;\n'
                 '  *"lspci -nns"*) echo "0000:01:00.0 VGA compatible controller: NVIDIA Corporation Test GPU [10de:1cb3]" ;;\n'
                 '  *"pveversion"*) echo "pve-manager/8.4.1/test" ;;\n'
                 '  *"uname -r"*) echo "7.0.14-19-pve" ;;\n'
@@ -160,6 +166,7 @@ class VgpuE2ERunbookTests(unittest.TestCase):
             env_file = temp / "runbook.env"
             for name in ("inventory.ini", "mdev.yml", "compat.yml", "build.json", "vgpu.tfvars"):
                 (temp / name).write_text("stub\n")
+            relative_inventory = os.path.relpath(temp / "inventory.ini", ROOT)
             (temp / "host.yml").write_text(
                 "proxmox_vgpu_host_manager_path: '/protected/NVIDIA-Linux-x86_64-580.65.05-vgpu-kvm.run'\n"
             )
@@ -172,12 +179,13 @@ class VgpuE2ERunbookTests(unittest.TestCase):
                 f"export VGPU_RUN_DIRECTORY={state / 'run'}\n"
                 f"export VGPU_COMPAT_MANIFEST={temp / 'compat.yml'}\n"
                 f"export VGPU_BUILD_RECORD={temp / 'build.json'}\n"
-                f"export PROXMOX_VGPU_INVENTORY={temp / 'inventory.ini'}\n"
+                f"export PROXMOX_VGPU_INVENTORY={relative_inventory}\n"
                 f"export PROXMOX_VGPU_HOST_VARS={temp / 'host.yml'}\n"
                 f"export PROXMOX_VGPU_UNLOCK_VARS={temp / 'unlock.yml'}\n"
                 f"export PROXMOX_VGPU_MDEV_VARS={temp / 'mdev.yml'}\n"
                 f"export VGPU_TFVARS={temp / 'vgpu.tfvars'}\n"
                 "export PROXMOX_SSH_TARGET=stub-pve\n"
+                "export PROXMOX_VGPU_NODE=stub-pve\n"
                 "export FLUX_GIT_URL=ssh://example.invalid/repo.git\n"
                 "export FLUX_GIT_PRIVATE_KEY_FILE=/tmp/key\n"
                 f"export VGPU_E2E_BECOME_PASSWORD_FILE={password_provider}\n"
@@ -205,14 +213,52 @@ class VgpuE2ERunbookTests(unittest.TestCase):
             self.assertIn("flux reconcile kustomization vgpu-test", commands)
             self.assertIn("kubectl -n vgpu-test logs job/gpu-smoke", commands)
             self.assertIn("tofu", commands)
+            self.assertIn("-var=vgpu_test_node_name=stub-pve", commands)
             self.assertIn("--become-password-file", commands)
             self.assertIn("ansible.builtin.command -a true", commands)
+            self.assertIn("ansible.builtin.ping", commands)
+            self.assertIn(f"-i {temp.resolve() / 'inventory.ini'}", commands)
             self.assertNotIn("--ask-become-pass", commands)
             self.assertEqual(commands.count("ansible-playbook False"), 2)
             self.assertNotIn("proxmox_vgpu_unlock_apply=true", commands)
             self.assertFalse((temp / "unlock.yml").exists())
             self.assertIn("mdev_bus", commands)
             self.assertIn("mdevctl types --parent", commands)
+
+            log.write_text("")
+            numbered_selection = subprocess.run(
+                ["bash", SCRIPT, "--env", str(env_file)],
+                cwd=ROOT,
+                env=env | {"VGPU_FAKE_MULTI_MDEV": "1", "VGPU_E2E_NONINTERACTIVE": "0", "VGPU_E2E_INTERACTIVE": "1"},
+                input="2\n",
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(numbered_selection.returncode, 0, numbered_selection.stderr + numbered_selection.stdout)
+            self.assertIn("[1] nvidia-123", numbered_selection.stderr)
+            self.assertIn("[2] nvidia-230", numbered_selection.stderr)
+            self.assertIn("Available instances: 1", numbered_selection.stdout)
+            self.assertIn("Discovered vGPU profile: nvidia-230", numbered_selection.stdout)
+
+            profiles = (
+                "nvidia-222", "nvidia-223", "nvidia-224", "nvidia-225", "nvidia-226",
+                "nvidia-227", "nvidia-228", "nvidia-229", "nvidia-230", "nvidia-231",
+                "nvidia-232", "nvidia-233", "nvidia-234", "nvidia-252",
+            )
+            (temp / "mdev.yml").unlink()
+            all_profiles = subprocess.run(
+                ["bash", SCRIPT, "--env", str(env_file)],
+                cwd=ROOT,
+                env=env | {"VGPU_FAKE_PROFILES": ",".join(profiles), "VGPU_E2E_NONINTERACTIVE": "0", "VGPU_E2E_INTERACTIVE": "1"},
+                input="14\n",
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(all_profiles.returncode, 0, all_profiles.stderr + all_profiles.stdout)
+            for index, profile in enumerate(profiles, start=1):
+                self.assertIn(f"[{index}] {profile}", all_profiles.stderr)
+            self.assertIn("Discovered vGPU profile: nvidia-252", all_profiles.stdout)
+            self.assertIn("proxmox_vgpu_mdev_type: 'nvidia-252'", (temp / "mdev.yml").read_text())
 
             no_provider_env = temp / "runbook-no-provider.env"
             no_provider_env.write_text(env_file.read_text().replace(f"export VGPU_E2E_BECOME_PASSWORD_FILE={password_provider}\n", ""))
@@ -226,6 +272,18 @@ class VgpuE2ERunbookTests(unittest.TestCase):
             )
             self.assertEqual(no_provider.returncode, 0, no_provider.stderr + no_provider.stdout)
             self.assertNotIn("ansible.builtin.command -a true", log.read_text())
+
+            log.write_text("")
+            preflight_failed = subprocess.run(
+                ["bash", SCRIPT, "--env", str(env_file)],
+                cwd=ROOT,
+                env=env | {"VGPU_FAKE_FAIL_PING": "1"},
+                capture_output=True,
+                text=True,
+            )
+            self.assertNotEqual(preflight_failed.returncode, 0)
+            self.assertIn("ssh-agent", preflight_failed.stderr)
+            self.assertNotIn("ansible-playbook", log.read_text())
 
             log.write_text("")
             declined_unlock = subprocess.run(
@@ -308,6 +366,7 @@ class VgpuE2ERunbookTests(unittest.TestCase):
             f"export PROXMOX_VGPU_MDEV_VARS={temp / 'mdev.yml'}\n"
             f"export VGPU_TFVARS={temp / 'vgpu.tfvars'}\n"
             "export PROXMOX_SSH_TARGET=stub-pve\n"
+            "export PROXMOX_VGPU_NODE=stub-pve\n"
         )
         return env_file
 

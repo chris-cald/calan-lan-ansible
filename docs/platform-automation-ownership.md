@@ -7,7 +7,7 @@
 | Kubernetes node lifecycle | Talos | Immutable node OS; no SSH or package management in nodes. |
 | Kubernetes desired state | Flux | Reconciles repository manifests and workloads. |
 | Proxmox VM and image lifecycle | OpenTofu | Declarative lifecycle only; state stays outside Git; NetBox is not in the provisioning critical path. |
-| Proxmox inventory in NetBox | Proxbox or equivalent sync | Sync observed Proxmox state into NetBox/IPAM; no write-back or lifecycle control by default. |
+| Proxmox inventory in NetBox | NetBox API, Proxbox, or equivalent sync | Read-only primary inventory for guarded workflows when available; caller-owned protected inventory remains the recovery fallback. No write-back or lifecycle control. |
 | Proxmox host maintenance | Ansible | Protected operator controller, dedicated SSH account, narrowly scoped sudo. |
 | NVIDIA vGPU host configuration | Ansible | Guarded host packages, IOMMU, vGPU Manager, mediated devices, reboots, and validation. |
 | NVIDIA vGPU Talos guest | Talos custom system extension | Blocked by the doc-vader compatibility spike before production rollout. |
@@ -23,8 +23,9 @@
 3. OpenBao/Vault supplies scoped credentials to the protected controller.
 4. OpenTofu provisions Talos VM lifecycle resources and renders NetBox-derived
    MetalLB data.
-5. Proxmox inventory may sync into NetBox after Proxmox is reachable; that sync
-   observes target state and must not gate provisioning.
+5. Proxmox inventory may sync into NetBox after Proxmox is reachable. Guarded
+   workflows may read that inventory first, but retain a caller-owned protected
+   inventory fallback so a NetBox outage cannot gate recovery.
 6. Talos boots immutable nodes; Flux reconciles cluster workloads.
 7. The vGPU compatibility spike must pass before GPU-sharing services enter
    the Talos rollout.
@@ -35,8 +36,9 @@
 - CI validates source only; it never applies, rolls back, or contacts a target.
 - Host changes retain explicit apply/confirmation controls and caller-owned
   protected inputs.
-- NetBox may provide IPAM/reference data and receive Proxmox inventory, but
-  NetBox webhooks/AWX/Flask listeners are not a lifecycle dependency.
+- NetBox may provide IPAM/reference data and be the read-only primary inventory
+  lookup, but guarded workflows require a protected local fallback. NetBox
+  webhooks/AWX/Flask listeners are not a lifecycle dependency.
 - Talos vGPU guest support is not presumed: it requires a version-pinned,
   license-compliant extension compatible with the selected Proxmox vGPU
   Manager.

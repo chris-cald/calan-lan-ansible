@@ -10,10 +10,13 @@
   # tfvars, SSH alias, and optional Flux bootstrap credentials.
   source /protected/vgpu-e2e.env
 
+  # Required before Ansible can use an encrypted SSH private key without a TTY.
+  ssh-add ~/.ssh/id_ed25519
+
   mkdir -p "$VGPU_PRIVATE_DIR"
 ```
 
-Keep the protected copy outside Git. It supplies only operator-owned inputs; do not manually populate the generated fields at its end.
+Keep the protected copy outside Git. It supplies only operator-owned inputs; do not manually populate the generated fields at its end. Ansible cannot safely prompt for a private-key passphrase; the wrapper verifies Ansible SSH connectivity before any guarded host mutation and directs the operator to `ssh-add` if it fails.
 
 To avoid repeated become prompts, set `VGPU_E2E_BECOME_PASSWORD_FILE` to an executable outside the checkout that writes only the password. For macOS Keychain, its body can be `exec security find-generic-password -a "$USER" -s calan-ansible-become -w`; the wrapper verifies it with a read-only Ansible command before mutation.
 
