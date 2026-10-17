@@ -54,6 +54,11 @@ class VgpuE2ERunbookTests(unittest.TestCase):
         self.assertIn('-var="vgpu_test_node_name=$PROXMOX_VGPU_NODE"', content)
         self.assertNotIn("sudo -n journalctl", content)
 
+    def test_empty_become_arguments_are_safe_with_nounset(self) -> None:
+        content = SCRIPT.read_text()
+        self.assertNotIn('"${ANSIBLE_BECOME_ARGS[@]}"', content)
+        self.assertGreaterEqual(content.count('"${ANSIBLE_BECOME_ARGS[@]-}"'), 7)
+
     def test_collect_inputs_generates_missing_host_vars_without_overwriting_existing_files(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             temp = Path(directory)
@@ -224,6 +229,21 @@ class VgpuE2ERunbookTests(unittest.TestCase):
             self.assertFalse((temp / "unlock.yml").exists())
             self.assertIn("mdev_bus", commands)
             self.assertIn("mdevctl types --parent", commands)
+
+            no_provider_env = temp / "runbook-no-provider.env"
+            no_provider_env.write_text(
+                env_file.read_text().replace(f"export VGPU_E2E_BECOME_PASSWORD_FILE={password_provider}\n", "")
+            )
+            log.write_text("")
+            no_provider_run = subprocess.run(
+                ["bash", SCRIPT, "--env", str(no_provider_env)],
+                cwd=ROOT,
+                env=env,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(no_provider_run.returncode, 0, no_provider_run.stderr + no_provider_run.stdout)
+            self.assertNotIn("--become-password-file", log.read_text())
 
             log.write_text("")
             numbered_selection = subprocess.run(

@@ -378,9 +378,9 @@ EOF
 discover_dkms_version() {
   local status versions
   printf '+ '
-  printf '%q ' env ANSIBLE_INJECT_FACTS_AS_VARS=False ansible "${ANSIBLE_BECOME_ARGS[@]}" -i "$PROXMOX_VGPU_INVENTORY" all -b -m ansible.builtin.command -a 'dkms status -m nvidia' -o
+  printf '%q ' env ANSIBLE_INJECT_FACTS_AS_VARS=False ansible "${ANSIBLE_BECOME_ARGS[@]-}" -i "$PROXMOX_VGPU_INVENTORY" all -b -m ansible.builtin.command -a 'dkms status -m nvidia' -o
   printf '\n'
-  status=$(env ANSIBLE_INJECT_FACTS_AS_VARS=False ansible "${ANSIBLE_BECOME_ARGS[@]}" -i "$PROXMOX_VGPU_INVENTORY" all -b -m ansible.builtin.command -a 'dkms status -m nvidia' -o)
+  status=$(env ANSIBLE_INJECT_FACTS_AS_VARS=False ansible "${ANSIBLE_BECOME_ARGS[@]-}" -i "$PROXMOX_VGPU_INVENTORY" all -b -m ansible.builtin.command -a 'dkms status -m nvidia' -o)
   printf '%s\n' "$status"
   versions=$(printf '%s\n' "$status" | sed -nE 's#.*nvidia/([^,[:space:]]+).*#\1#p' | sort -u)
   [[ -n "$versions" && "$versions" != *$'\n'* ]] || fail "Expected exactly one installed NVIDIA DKMS version; found: ${versions:-none}"
@@ -590,7 +590,7 @@ verify_ansible_connectivity() {
 verify_become_access() {
   [[ -n "$BECOME_PASSWORD_FILE" ]] || return 0
   header "Verify Ansible become access"
-  run env ANSIBLE_INJECT_FACTS_AS_VARS=False ansible "${ANSIBLE_BECOME_ARGS[@]}" -i "$PROXMOX_VGPU_INVENTORY" all -b -m ansible.builtin.command -a true -o
+  run env ANSIBLE_INJECT_FACTS_AS_VARS=False ansible "${ANSIBLE_BECOME_ARGS[@]-}" -i "$PROXMOX_VGPU_INVENTORY" all -b -m ansible.builtin.command -a true -o
 }
 
 capture() {
@@ -659,7 +659,7 @@ diagnostics() {
     fi
   fi
   if command -v ansible >/dev/null 2>&1 && [[ -r "$PROXMOX_VGPU_INVENTORY" ]]; then
-    run_diagnostic env ANSIBLE_INJECT_FACTS_AS_VARS=False ansible "${ANSIBLE_BECOME_ARGS[@]}" -i "$PROXMOX_VGPU_INVENTORY" all -b -m ansible.builtin.shell -a 'journalctl -u nvidia-vgpud -u nvidia-vgpu-mgr -b --no-pager -n 100; mdevctl types; mdevctl list --defined' -o
+    run_diagnostic env ANSIBLE_INJECT_FACTS_AS_VARS=False ansible "${ANSIBLE_BECOME_ARGS[@]-}" -i "$PROXMOX_VGPU_INVENTORY" all -b -m ansible.builtin.shell -a 'journalctl -u nvidia-vgpud -u nvidia-vgpu-mgr -b --no-pager -n 100; mdevctl types; mdevctl list --defined' -o
   fi
 }
 
@@ -705,7 +705,7 @@ warn_unvalidated_host_compatibility
 
 header "configure Proxmox vGPU host"
 confirm_mutation 'Apply the guarded Proxmox host changes and reboot?'
-run env ANSIBLE_INJECT_FACTS_AS_VARS=False ansible-playbook "${ANSIBLE_BECOME_ARGS[@]}" -i "$PROXMOX_VGPU_INVENTORY" playbooks/proxmox-vgpu.yml \
+run env ANSIBLE_INJECT_FACTS_AS_VARS=False ansible-playbook "${ANSIBLE_BECOME_ARGS[@]-}" -i "$PROXMOX_VGPU_INVENTORY" playbooks/proxmox-vgpu.yml \
   -e "proxmox_vgpu_inventory=$PROXMOX_VGPU_INVENTORY" \
   -e @"$PROXMOX_VGPU_HOST_VARS" \
   -e proxmox_vgpu_host_apply=true \
@@ -720,7 +720,7 @@ if [[ "$APPLY_UNLOCK" == 1 ]]; then
     write_discovered_unlock_vars
 
     header "apply Proxmox vGPU unlock"
-    run env ANSIBLE_INJECT_FACTS_AS_VARS=False ansible-playbook "${ANSIBLE_BECOME_ARGS[@]}" -i "$PROXMOX_VGPU_INVENTORY" playbooks/proxmox-vgpu.yml \
+    run env ANSIBLE_INJECT_FACTS_AS_VARS=False ansible-playbook "${ANSIBLE_BECOME_ARGS[@]-}" -i "$PROXMOX_VGPU_INVENTORY" playbooks/proxmox-vgpu.yml \
       -e "proxmox_vgpu_inventory=$PROXMOX_VGPU_INVENTORY" \
       -e @"$PROXMOX_VGPU_UNLOCK_VARS" \
       -e proxmox_vgpu_unlock_apply=true \
@@ -750,7 +750,7 @@ run python3 talos/vgpu-extension/build.py "$VGPU_COMPAT_MANIFEST"
 
 header "create Proxmox mediated device"
 confirm_mutation 'Create the guarded persistent mediated device?'
-run env ANSIBLE_INJECT_FACTS_AS_VARS=False ansible-playbook "${ANSIBLE_BECOME_ARGS[@]}" -i "$PROXMOX_VGPU_INVENTORY" playbooks/proxmox-vgpu.yml \
+run env ANSIBLE_INJECT_FACTS_AS_VARS=False ansible-playbook "${ANSIBLE_BECOME_ARGS[@]-}" -i "$PROXMOX_VGPU_INVENTORY" playbooks/proxmox-vgpu.yml \
   -e "proxmox_vgpu_inventory=$PROXMOX_VGPU_INVENTORY" \
   -e @"$PROXMOX_VGPU_MDEV_VARS" \
   -e proxmox_vgpu_mdev_apply=true \
