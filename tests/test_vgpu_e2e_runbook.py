@@ -56,8 +56,9 @@ class VgpuE2ERunbookTests(unittest.TestCase):
 
     def test_empty_become_arguments_are_safe_with_nounset(self) -> None:
         content = SCRIPT.read_text()
-        self.assertNotIn('"${ANSIBLE_BECOME_ARGS[@]}"', content)
-        self.assertGreaterEqual(content.count('"${ANSIBLE_BECOME_ARGS[@]-}"'), 7)
+        empty_expansion = '"${ANSIBLE_BECOME_ARGS[@]+"${ANSIBLE_BECOME_ARGS[@]}"}"'
+        self.assertNotIn('"${ANSIBLE_BECOME_ARGS[@]-}"', content)
+        self.assertGreaterEqual(content.count(empty_expansion), 7)
 
     def test_collect_inputs_generates_missing_host_vars_without_overwriting_existing_files(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
