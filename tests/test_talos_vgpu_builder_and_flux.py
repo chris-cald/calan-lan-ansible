@@ -54,6 +54,21 @@ def test_builder_prefers_gnu_make_on_macos() -> None:
         builder.sys.platform, builder.shutil.which = platform, which
 
 
+def test_builder_verifies_driver_sha256_without_file_digest() -> None:
+    builder = load_builder()
+    file_digest = getattr(builder.hashlib, "file_digest", None)
+    try:
+        if file_digest:
+            delattr(builder.hashlib, "file_digest")
+        with tempfile.NamedTemporaryFile("wb") as artifact:
+            artifact.write(b"grid-driver")
+            artifact.flush()
+            builder.verify_sha256(Path(artifact.name), "736a34ba86ac3b92cc9b193065302a5c68023764feb189c04f17e8a7f69bc5b2")
+    finally:
+        if file_digest:
+            builder.hashlib.file_digest = file_digest
+
+
 def test_builder_reuses_validated_immutable_grid_extension() -> None:
     builder = load_builder()
     image = "ghcr.io/calan/grid-kmod-nvidia:v1@sha256:" + "4" * 64

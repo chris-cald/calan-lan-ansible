@@ -70,9 +70,11 @@ def run(argv: list[str], dry_run: bool = False) -> None:
 
 
 def verify_sha256(path: Path, expected: str) -> None:
+    digest = hashlib.sha256()
     with path.open("rb") as artifact:
-        actual = hashlib.file_digest(artifact, "sha256").hexdigest()
-    if actual.lower() != expected.lower():
+        for chunk in iter(lambda: artifact.read(1024 * 1024), b""):
+            digest.update(chunk)
+    if digest.hexdigest().lower() != expected.lower():
         raise ValueError(f"SHA-256 mismatch for {path}")
 
 
