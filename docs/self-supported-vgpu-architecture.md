@@ -30,9 +30,10 @@ and credentials stay in protected operator inputs.
    without running a container. The host never clones third-party sources.
 3. `mdevctl types` advertising a profile is not compatibility proof. Validate one
    selected profile in a disposable VM before relying on it. On the P400 test
-   host, `nvidia-222` has a known-good VM/Talos guest-driver proof; `nvidia-230`
-   deterministically fails host Manager frame-copy-engine initialization and is
-   not usable. Record the VM and snapshot outside Git.
+   host, `nvidia-222`, `nvidia-225`, and `nvidia-252` have known-good VM/Talos
+   guest-driver proofs; `nvidia-230` deterministically fails host Manager
+   frame-copy-engine initialization and is not usable. Record the VM and
+   snapshot outside Git.
 4. Build a custom Talos kernel, signed GRID/vGPU extension, and installer from
    pinned protected Talos/extensions forks with
    `talos/vgpu-extension/build.py`. Record the immutable installer and
