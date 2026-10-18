@@ -1,0 +1,95 @@
+---
+- name: Check Flux CLI availability
+  ansible.builtin.command:
+    argv: [flux, --version]
+  register: flux_tooling_version
+  changed_when: false
+  failed_when: false
+
+- name: Require explicit Flux tooling approval
+  ansible.builtin.assert:
+    that:
+      - flux_tooling_confirmation == 'install-flux-tooling'
+    fail_msg: Set flux_tooling_confirmation=install-flux-tooling to install Flux tooling.
+  when:
+    - flux_tooling_apply | bool
+    - flux_tooling_version.rc != 0
+
+- name: Install Flux CLI through the controller package manager
+  ansible.builtin.package:
+    name: "{{ flux_tooling_package_name }}"
+    state: present
+  when:
+    - flux_tooling_apply | bool
+    - flux_tooling_version.rc != 0
+
+- name: Require Flux CLI after optional installation
+  ansible.builtin.command:
+    argv: [flux, --version]
+  changed_when: false
+
+- name: Require protected Flux bootstrap inputs
+  ansible.builtin.assert:
+    that:
+      - flux_bootstrap_confirmation == 'bootstrap-flux'
+      - flux_bootstrap_git_url | length > 0
+      - flux_bootstrap_private_key_file | length > 0
+      - flux_bootstrap_kubeconfig | length > 0
+    fail_msg: >-
+      Flux bootstrap needs protected Git URL, private-key and kubeconfig paths,
+      plus flux_bootstrap_confirmation=bootstrap-flux.
+  when: flux_bootstrap_apply | bool
+
+- name: Check protected Flux bootstrap files
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop:
+    - "{{ flux_bootstrap_private_key_file }}"
+    - "{{ flux_bootstrap_kubeconfig }}"
+  register: flux_bootstrap_files
+  no_log: true
+  when: flux_bootstrap_apply | bool
+
+- name: Require protected Flux bootstrap files
+  ansible.builtin.assert:
+    that: item.stat.exists and item.stat.isreg
+    fail_msg: A protected Flux bootstrap file is missing or not regular.
+  loop: "{{ flux_bootstrap_files.results }}"
+  no_log: true
+  when: flux_bootstrap_apply | bool
+
+- name: Check whether Flux bootstrap already exists
+  ansible.builtin.command:
+    argv:
+      - flux
+      - get
+      - sources
+      - git
+      - "{{ flux_bootstrap_source_name }}"
+      - --namespace
+      - "{{ flux_bootstrap_namespace }}"
+  environment:
+    KUBECONFIG: "{{ flux_bootstrap_kubeconfig }}"
+  register: flux_bootstrap_source
+  changed_when: false
+  failed_when: false
+  no_log: true
+  when: flux_bootstrap_apply | bool
+
+- name: Bootstrap Flux from protected Git credentials
+  ansible.builtin.command:
+    argv:
+      - flux
+      - bootstrap
+      - git
+      - "--url={{ flux_bootstrap_git_url }}"
+      - "--branch={{ flux_bootstrap_git_branch }}"
+      - "--path={{ flux_bootstrap_git_path }}"
+      - --private-key-file
+      - "{{ flux_bootstrap_private_key_file }}"
+  environment:
+    KUBECONFIG: "{{ flux_bootstrap_kubeconfig }}"
+  no_log: true
+  when:
+    - flux_bootstrap_apply | bool
+    - flux_bootstrap_source.rc != 0

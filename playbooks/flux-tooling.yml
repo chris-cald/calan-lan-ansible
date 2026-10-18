@@ -1,0 +1,7 @@
+---
+- name: Install and bootstrap guarded Flux tooling on the controller
+  hosts: localhost
+  connection: local
+  gather_facts: true
+  roles:
+    - role: flux_tooling

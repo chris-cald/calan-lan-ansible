@@ -28,9 +28,11 @@ and credentials stay in protected operator inputs.
    pinned, SHA-256-verified source archive on the protected controller, builds
    a local `FROM scratch` Podman payload image, and extracts it on the host
    without running a container. The host never clones third-party sources.
-3. After the host role reboots and `mdevctl types` exposes the intended profile,
-   run the mdev role, then let OpenTofu attach that UUID to the disposable VM.
-   Record the VM and snapshot outside Git.
+3. `mdevctl types` advertising a profile is not compatibility proof. Validate one
+   selected profile in a disposable VM before relying on it. On the P400 test
+   host, `nvidia-222` has a known-good VM/Talos guest-driver proof; `nvidia-230`
+   deterministically fails host Manager frame-copy-engine initialization and is
+   not usable. Record the VM and snapshot outside Git.
 4. Build a custom Talos kernel, signed GRID/vGPU extension, and installer from
    pinned protected Talos/extensions forks with
    `talos/vgpu-extension/build.py`. Record the immutable installer and

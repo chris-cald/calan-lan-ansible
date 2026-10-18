@@ -1,0 +1,16 @@
+---
+# Controller-local role. Package managers resolve the requested package version
+# (or their current version when flux_tooling_package_name is unversioned).
+flux_tooling_apply: false
+flux_tooling_confirmation: ""
+flux_tooling_package_name: flux
+
+flux_bootstrap_apply: false
+flux_bootstrap_confirmation: ""
+flux_bootstrap_git_url: ""
+flux_bootstrap_git_branch: main
+flux_bootstrap_git_path: kubernetes/clusters/talos
+flux_bootstrap_private_key_file: ""
+flux_bootstrap_kubeconfig: ""
+flux_bootstrap_source_name: flux-system
+flux_bootstrap_namespace: flux-system
