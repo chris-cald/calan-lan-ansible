@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 MATRIX = ROOT / "tests" / "validation-matrix.json"
 SOURCE_ROOTS = ("playbook.yml", "roles", "playbooks", "nvidia", "proxmox-util")
 IGNORED_PARTS = {".git", ".ansible", ".venv", ".nb-pm", "node_modules", "__pycache__"}
+UPSTREAM_ROOTS = {("playbooks", "k3s-ansible"), ("playbooks", "netbox-proxmox")}
 
 
 def source_files() -> set[str]:
@@ -22,8 +23,13 @@ def source_files() -> set[str]:
         if not root.is_dir():
             continue
         for path in root.rglob("*.y*ml"):
-            if path.is_file() and not IGNORED_PARTS.intersection(path.relative_to(ROOT).parts):
-                paths.add(path.relative_to(ROOT).as_posix())
+            relative = path.relative_to(ROOT)
+            if (
+                path.is_file()
+                and not IGNORED_PARTS.intersection(relative.parts)
+                and not any(relative.parts[: len(upstream)] == upstream for upstream in UPSTREAM_ROOTS)
+            ):
+                paths.add(relative.as_posix())
     return paths
 
 

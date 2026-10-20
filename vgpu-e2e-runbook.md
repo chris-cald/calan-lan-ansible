@@ -91,9 +91,11 @@ $VGPU_TFVARS must include the typed confirmation apply-disposable-vgpu-test.
   tofu -chdir="$REPO/tofu/vgpu-test" init -backend=false -input=false
   tofu -chdir="$REPO/tofu/vgpu-test" validate
 
+  # The clean installer VM must boot without a mediated device first.
   tofu -chdir="$REPO/tofu/vgpu-test" plan \
     -state="$VGPU_TOFU_STATE" \
     -var-file="$VGPU_TFVARS" \
+    -var="vgpu_mdev_attach=false" \
     -out="$VGPU_TOFU_PLAN"
 
   tofu -chdir="$REPO/tofu/vgpu-test" apply \
@@ -104,11 +106,21 @@ $VGPU_TFVARS must include the typed confirmation apply-disposable-vgpu-test.
     -state="$VGPU_TOFU_STATE" vgpu_test
 ```
 
-Success: the non-secret output contains VM, mdev, PCI, Proxmox node, and exactly one usable DHCP IPv4 address. The QEMU guest agent provides that address.
+Success: the non-secret output contains VM, mdev profile, PCI, Proxmox node, and exactly one usable DHCP IPv4 address. The QEMU guest agent provides that address; no mdev is attached in this phase.
 
 5. Provision Talos and generate the run record
 
 [Talos lifecycle]
+
+Before configuration, prove the installer maintenance API without applying config:
+
+```sh
+  python3 talos/vgpu-extension/provision.py \
+    --tofu-state "$VGPU_TOFU_STATE" \
+    --run-directory "$VGPU_RUN_DIRECTORY" \
+    --build-record "$VGPU_BUILD_RECORD" \
+    --apply --verify-maintenance-api
+```
 
 First dry-run:
 
@@ -159,7 +171,7 @@ Then use only generated values:
     --nodes "$TALOS_NODE" read /proc/driver/nvidia/version
 ```
 
-Success: vgpu-e2e.env is mode 0600; Talos is healthy; NVIDIA extension and matching driver are present. The helper refuses zero or multiple usable DHCP leases rather than guessing.
+Cold reboot the configured VM and prove its installed-disk boot before attaching the selected profile. Re-plan with `-var="vgpu_mdev_attach=true"`, apply, cold reboot once more, then verify `nvidia.com/gpu` and the guest driver. `vgpu-e2e.env` is mode 0600; the helper refuses zero or multiple usable DHCP leases rather than guessing.
 
 6. Bootstrap/reconcile Flux and run the two-pod proof
 
@@ -186,6 +198,7 @@ Reconcile:
 
 ```sh
   flux reconcile source git "$FLUX_SOURCE_NAME" -n "$FLUX_NAMESPACE"
+  flux wait --for=condition=ready gitrepositories "$FLUX_SOURCE_NAME" -n "$FLUX_NAMESPACE" --timeout=5m
   kubectl apply -f kubernetes/clusters/talos/tests/vgpu-flux.yaml
 
   flux resume kustomization "$VGPU_FLUX_KUSTOMIZATION" -n "$FLUX_NAMESPACE"

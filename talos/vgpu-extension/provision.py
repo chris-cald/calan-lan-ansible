@@ -160,6 +160,8 @@ def main() -> int:
     parser.add_argument("--confirmation", default="")
     parser.add_argument("--apply", action="store_true")
     parser.add_argument("--force", action="store_true")
+    parser.add_argument("--verify-maintenance-api", action="store_true")
+    parser.add_argument("--verify-installed-disk-boot", action="store_true")
     args = parser.parse_args()
 
     for name, path in (("tofu state", args.tofu_state), ("run directory", args.run_directory), ("build record", args.build_record)):
@@ -170,19 +172,30 @@ def main() -> int:
         require_protected_path(args.join_machine_config, "join machine config")
     if args.talosconfig:
         require_protected_path(args.talosconfig, "talosconfig")
-    if args.apply and args.confirmation != CONFIRMATION:
+    if args.apply and not (args.verify_maintenance_api or args.verify_installed_disk_boot) and args.confirmation != CONFIRMATION:
         raise ValueError(f"guest mutation requires --confirmation {CONFIRMATION}")
     if args.force and not args.apply:
         raise ValueError("--force requires --apply")
+    if args.verify_maintenance_api and args.verify_installed_disk_boot:
+        raise ValueError("choose one lifecycle verification at a time")
     if args.join_machine_config and not args.talosconfig:
         raise ValueError("joining an existing cluster requires --talosconfig")
-    if args.apply and args.run_directory.exists() and any(args.run_directory.iterdir()) and not args.force:
+    verification = args.verify_maintenance_api or args.verify_installed_disk_boot
+    if args.apply and not verification and args.run_directory.exists() and any(args.run_directory.iterdir()) and not args.force:
         raise ValueError(f"refusing non-empty run directory without --force: {args.run_directory}")
-    if args.apply:
+    if args.apply and not verification:
         args.run_directory.mkdir(mode=0o700, parents=True, exist_ok=True)
 
     handoff = tofu_handoff(args.tofu_directory, args.tofu_state)
     address = handoff["dhcp_address"]
+    if args.verify_maintenance_api:
+        run(["talosctl", "--nodes", address, "version", "--insecure"], args.apply)
+        return 0
+    if args.verify_installed_disk_boot:
+        if not args.talosconfig:
+            raise ValueError("installed-disk verification requires --talosconfig")
+        run(["talosctl", "--talosconfig", str(args.talosconfig), "--endpoints", address, "--nodes", address, "health", "--wait-timeout=10m"], args.apply)
+        return 0
     install_image, talos_version = build_details(args.build_record)
     talos_directory = args.run_directory / "talos"
     generated_talosconfig = talos_directory / "talosconfig"

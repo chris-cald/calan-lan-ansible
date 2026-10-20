@@ -186,6 +186,36 @@
       "pattern": "playbooks/ssh-safe-reader.yml",
       "tier": "guarded-mutation",
       "evidence": "discovery"
+    },
+    {
+      "pattern": "roles/talos_kernel_trusted_key/**/*.yml",
+      "tier": "guarded-mutation",
+      "evidence": "discovery"
+    },
+    {
+      "pattern": "playbooks/talos-vgpu-trusted-key.yml",
+      "tier": "guarded-mutation",
+      "evidence": "discovery"
+    },
+    {
+      "pattern": "roles/flux_tooling/**/*.yml",
+      "tier": "routine-idempotent",
+      "evidence": "discovery"
+    },
+    {
+      "pattern": "playbooks/flux-tooling.yml",
+      "tier": "routine-idempotent",
+      "evidence": "discovery"
+    },
+    {
+      "pattern": "roles/self_signed_pki/**/*.yml",
+      "tier": "guarded-mutation",
+      "evidence": "discovery"
+    },
+    {
+      "pattern": "playbooks/proxmox-cloudinit/vars.yml",
+      "tier": "metadata",
+      "evidence": "offline"
     }
   ]
 }

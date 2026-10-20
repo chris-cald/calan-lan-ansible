@@ -63,6 +63,7 @@ TF_DATA_DIR=${TF_DATA_DIR:-$VGPU_PRIVATE_DIR/tofu/vgpu-test-data}
 VGPU_TOFU_STATE=${VGPU_TOFU_STATE:-$VGPU_PRIVATE_DIR/tofu/vgpu-test.tfstate}
 VGPU_TOFU_PLAN=${VGPU_TOFU_PLAN:-$VGPU_PRIVATE_DIR/tofu/vgpu-test.plan}
 VGPU_RUN_DIRECTORY=${VGPU_RUN_DIRECTORY:-$VGPU_PRIVATE_DIR/runs/vgpu-test}
+VGPU_RCA_DIRECTORY=${VGPU_RCA_DIRECTORY:-$VGPU_PRIVATE_DIR/rca/vgpu-rebuild-$(date -u +%Y%m%d_%H%M%S)}
 VGPU_COMPAT_MANIFEST=${VGPU_COMPAT_MANIFEST:-$VGPU_PRIVATE_DIR/vgpu-compatibility.yml}
 VGPU_BUILD_RECORD=${VGPU_BUILD_RECORD:-$VGPU_PRIVATE_DIR/talos-vgpu-extension.json}
 PROXMOX_VGPU_INVENTORY=${PROXMOX_VGPU_INVENTORY:-$VGPU_PRIVATE_DIR/inventory/proxmox-vgpu.ini}
@@ -88,7 +89,7 @@ VGPU_JOIN_MACHINE_CONFIG=${VGPU_JOIN_MACHINE_CONFIG:-}
 VGPU_SECRETS=${VGPU_SECRETS:-}
 TALOSCONFIG=${TALOSCONFIG:-}
 
-export REPO VGPU_PRIVATE_DIR TF_DATA_DIR VGPU_TOFU_STATE VGPU_TOFU_PLAN VGPU_RUN_DIRECTORY
+export REPO VGPU_PRIVATE_DIR TF_DATA_DIR VGPU_TOFU_STATE VGPU_TOFU_PLAN VGPU_RUN_DIRECTORY VGPU_RCA_DIRECTORY
 export VGPU_COMPAT_MANIFEST VGPU_BUILD_RECORD PROXMOX_VGPU_INVENTORY PROXMOX_VGPU_HOST_VARS
 export PROXMOX_VGPU_UNLOCK_VARS PROXMOX_VGPU_MDEV_VARS VGPU_TFVARS PROXMOX_SSH_TARGET PROXMOX_VGPU_NODE
 export NETBOX_URL NETBOX_PROXMOX_DEVICE NETBOX_VGPU_INVENTORY
@@ -623,6 +624,18 @@ header() {
   printf '============================================================\n'
 }
 
+record_layer() {
+  local layer=$1 command=$2 reset=$3 next_gate=$4
+  python3 "$REPO/scripts/vgpu_layer_evidence.py" \
+    --directory "$VGPU_RCA_DIRECTORY" \
+    --layer "$layer" \
+    --status passed \
+    --command "$command" \
+    --exit-status 0 \
+    --reset "$reset" \
+    --next-gate "$next_gate"
+}
+
 confirm_mutation() {
   local message=$1 answer
   if [[ "$AUTO_APPROVE" == 1 ]]; then
@@ -771,13 +784,21 @@ header "plan disposable vGPU VM"
 printf 'The protected tfvars must set vgpu_test_apply=true and vgpu_test_confirmation=apply-disposable-vgpu-test.\n'
 run tofu -chdir="$REPO/tofu/vgpu-test" init -backend=false -input=false
 run tofu -chdir="$REPO/tofu/vgpu-test" validate
-run tofu -chdir="$REPO/tofu/vgpu-test" plan -input=false -state="$VGPU_TOFU_STATE" -var-file="$VGPU_TFVARS" -var="vgpu_test_node_name=$PROXMOX_VGPU_NODE" -out="$VGPU_TOFU_PLAN"
+run tofu -chdir="$REPO/tofu/vgpu-test" plan -input=false -state="$VGPU_TOFU_STATE" -var-file="$VGPU_TFVARS" -var="vgpu_test_node_name=$PROXMOX_VGPU_NODE" -var="vgpu_mdev_attach=false" -out="$VGPU_TOFU_PLAN"
 run tofu -chdir="$REPO/tofu/vgpu-test" show "$VGPU_TOFU_PLAN"
 
 header "create disposable vGPU VM"
 confirm_mutation 'Create and start the disposable Proxmox VM with the mediated device?'
 run tofu -chdir="$REPO/tofu/vgpu-test" apply -input=false -state="$VGPU_TOFU_STATE" "$VGPU_TOFU_PLAN"
 run tofu -chdir="$REPO/tofu/vgpu-test" output -state="$VGPU_TOFU_STATE" vgpu_test
+
+header "verify clean Talos installer maintenance API"
+run python3 talos/vgpu-extension/provision.py \
+  --tofu-state "$VGPU_TOFU_STATE" \
+  --run-directory "$VGPU_RUN_DIRECTORY" \
+  --build-record "$VGPU_BUILD_RECORD" \
+  --apply \
+  --verify-maintenance-api
 
 header "provision Talos guest"
 run python3 talos/vgpu-extension/provision.py \
@@ -805,8 +826,24 @@ run "${provision_args[@]}"
 # The lifecycle helper owns these generated values.
 # shellcheck disable=SC1090,SC1091
 source "$VGPU_RUN_DIRECTORY/vgpu-e2e.env"
-[[ "$PVE_NODE" == "$PROXMOX_VGPU_NODE" ]] || fail "OpenTofu returned Proxmox node $PVE_NODE, expected resolved node $PROXMOX_VGPU_NODE."
+[[ "$PVE_NODE" == "$PROXMOX_VGPU_NODE" ]] || fail "OpenTofu returned a different Proxmox node than the protected inventory."
 export KUBECONFIG TALOSCONFIG TALOS_ENDPOINT TALOS_NODE K8S_NODE
+
+header "verify Talos installed-disk boot before vGPU attachment"
+run ssh "$PROXMOX_SSH_TARGET" "qm stop '$VGPU_VM_ID'; qm wait '$VGPU_VM_ID'; qm start '$VGPU_VM_ID'"
+run python3 talos/vgpu-extension/provision.py \
+  --tofu-state "$VGPU_TOFU_STATE" \
+  --run-directory "$VGPU_RUN_DIRECTORY" \
+  --build-record "$VGPU_BUILD_RECORD" \
+  --talosconfig "$TALOSCONFIG" \
+  --apply \
+  --verify-installed-disk-boot
+
+header "attach the vGPU profile and cold reboot"
+confirm_mutation 'Attach the selected vGPU profile and cold reboot the validated Talos VM?'
+run tofu -chdir="$REPO/tofu/vgpu-test" plan -input=false -state="$VGPU_TOFU_STATE" -var-file="$VGPU_TFVARS" -var="vgpu_test_node_name=$PROXMOX_VGPU_NODE" -var="vgpu_mdev_attach=true" -out="$VGPU_TOFU_PLAN"
+run tofu -chdir="$REPO/tofu/vgpu-test" apply -input=false -state="$VGPU_TOFU_STATE" "$VGPU_TOFU_PLAN"
+run ssh "$PROXMOX_SSH_TARGET" "qm stop '$VGPU_VM_ID'; qm wait '$VGPU_VM_ID'; qm start '$VGPU_VM_ID'"
 run talosctl --talosconfig "$TALOSCONFIG" --endpoints "$TALOS_ENDPOINT" --nodes "$TALOS_NODE" health --wait-timeout=10m
 KUBERNETES_CHECKPOINT_REACHED=1
 run talosctl --talosconfig "$TALOSCONFIG" --nodes "$TALOS_NODE" get extensions
@@ -829,6 +866,7 @@ run kubectl label node "$K8S_NODE" "$VGPU_NODE_LABEL" --overwrite
 capture kubectl get nodes -l "$VGPU_NODE_LABEL" -o name
 [[ "$CAPTURED_OUTPUT" == "node/$K8S_NODE" ]] || fail "Expected exactly generated node/$K8S_NODE to have $VGPU_NODE_LABEL; found: ${CAPTURED_OUTPUT:-none}"
 run flux reconcile source git "$FLUX_SOURCE_NAME" -n "$FLUX_NAMESPACE"
+run flux wait --for=condition=ready gitrepositories "$FLUX_SOURCE_NAME" -n "$FLUX_NAMESPACE" --timeout=5m
 run kubectl apply -f kubernetes/clusters/talos/tests/vgpu-flux.yaml
 run flux resume kustomization "$VGPU_FLUX_KUSTOMIZATION" -n "$FLUX_NAMESPACE"
 run flux reconcile kustomization "$VGPU_FLUX_KUSTOMIZATION" -n "$FLUX_NAMESPACE" --with-source

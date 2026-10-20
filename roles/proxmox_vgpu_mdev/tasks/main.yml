@@ -35,6 +35,25 @@
       changed_when: false
       failed_when: false
 
+    - name: Stop conflicting mediated-device definition
+      ansible.builtin.command:
+        argv: [mdevctl, stop, --uuid, "{{ proxmox_vgpu_mdev_uuid }}"]
+      when:
+        - proxmox_vgpu_mdev_definition.rc == 0
+        - proxmox_vgpu_mdev_definition.stdout | trim | length > 0
+        - proxmox_vgpu_mdev_parent not in proxmox_vgpu_mdev_definition.stdout or proxmox_vgpu_mdev_type not in proxmox_vgpu_mdev_definition.stdout
+      changed_when: true
+      failed_when: false
+
+    - name: Remove conflicting mediated-device definition
+      ansible.builtin.command:
+        argv: [mdevctl, undefine, --uuid, "{{ proxmox_vgpu_mdev_uuid }}"]
+      when:
+        - proxmox_vgpu_mdev_definition.rc == 0
+        - proxmox_vgpu_mdev_definition.stdout | trim | length > 0
+        - proxmox_vgpu_mdev_parent not in proxmox_vgpu_mdev_definition.stdout or proxmox_vgpu_mdev_type not in proxmox_vgpu_mdev_definition.stdout
+      changed_when: true
+
     - name: Define mediated device
       ansible.builtin.command:
         argv:
@@ -47,7 +66,11 @@
           - --type
           - "{{ proxmox_vgpu_mdev_type }}"
           - --auto
-      when: proxmox_vgpu_mdev_definition.rc != 0 or (proxmox_vgpu_mdev_definition.stdout | trim | length == 0)
+      when: >-
+        proxmox_vgpu_mdev_definition.rc != 0 or
+        (proxmox_vgpu_mdev_definition.stdout | trim | length == 0) or
+        proxmox_vgpu_mdev_parent not in proxmox_vgpu_mdev_definition.stdout or
+        proxmox_vgpu_mdev_type not in proxmox_vgpu_mdev_definition.stdout
       changed_when: true
 
     - name: Check active mediated device

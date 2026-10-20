@@ -2,6 +2,7 @@
 - name: Discover or configure guarded Proxmox vGPU hosts
   hosts: all
   become: true
+  serial: 1
 
   pre_tasks:
     - name: Require one caller-owned protected inventory

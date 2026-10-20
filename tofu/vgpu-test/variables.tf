@@ -46,8 +46,14 @@ variable "vgpu_test_vm_name" {
   default = "vgpu-talos-test"
 }
 
+variable "vgpu_mdev_attach" {
+  description = "Attach the selected vGPU profile only after installed-disk validation."
+  type        = bool
+  default     = false
+}
+
 variable "vgpu_mdev_uuid" {
-  description = "Caller-created mediated-device UUID."
+  description = "Caller-selected vGPU profile type used by the Proxmox provider."
   type        = string
   default     = ""
 }

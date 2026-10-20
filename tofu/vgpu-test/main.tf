@@ -25,10 +25,13 @@ resource "proxmox_virtual_environment_vm" "vgpu_test" {
     full  = true
   }
 
-  hostpci {
-    device  = "hostpci0"
-    mapping = "p400-vgpu"
-    mdev    = var.vgpu_mdev_uuid
-    pcie    = true
+  dynamic "hostpci" {
+    for_each = var.vgpu_mdev_attach ? [var.vgpu_mdev_uuid] : []
+    content {
+      device  = "hostpci0"
+      mapping = "p400-vgpu"
+      mdev    = hostpci.value
+      pcie    = true
+    }
   }
 }

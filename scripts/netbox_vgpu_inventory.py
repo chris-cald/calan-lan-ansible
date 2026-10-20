@@ -11,6 +11,9 @@ import urllib.request
 from pathlib import Path
 
 
+ROOT = Path(__file__).resolve().parents[1]
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--url", required=True)
@@ -21,6 +24,8 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> int:
     args = parse_args()
+    if not args.output.is_absolute() or args.output.resolve().is_relative_to(ROOT):
+        raise ValueError("--output must be an absolute protected path outside this checkout")
     base_url = args.url.rstrip("/") + "/"
     query = urllib.parse.urlencode({"name": args.device, "status": "active", "limit": 2})
     token = os.environ.get("NETBOX_TOKEN", "")
