@@ -82,7 +82,6 @@ PROXMOX_SSH_TARGET=${PROXMOX_SSH_TARGET:-}
 PROXMOX_VGPU_NODE=${PROXMOX_VGPU_NODE:-}
 NETBOX_URL=${NETBOX_URL:-}
 NETBOX_TOKEN=${NETBOX_TOKEN:-}
-NETBOX_PROXMOX_DEVICE=${NETBOX_PROXMOX_DEVICE:-}
 NETBOX_VGPU_INVENTORY=${NETBOX_VGPU_INVENTORY:-$VGPU_PRIVATE_DIR/inventory/netbox-proxmox-vgpu.yml}
 FLUX_GIT_URL=${FLUX_GIT_URL:-}
 FLUX_GIT_BRANCH=${FLUX_GIT_BRANCH:-main}
@@ -91,7 +90,7 @@ FLUX_NAMESPACE=${FLUX_NAMESPACE:-flux-system}
 FLUX_SOURCE_NAME=${FLUX_SOURCE_NAME:-flux-system}
 VGPU_FLUX_KUSTOMIZATION=${VGPU_FLUX_KUSTOMIZATION:-vgpu-test}
 VGPU_NAMESPACE=${VGPU_NAMESPACE:-vgpu-test}
-VGPU_NODE_LABEL=${VGPU_NODE_LABEL:-vgpu.calan.lan/test=true}
+VGPU_NODE_LABEL=${VGPU_NODE_LABEL:-vgpu.example.invalid/test=true}
 VGPU_JOIN_MACHINE_CONFIG=${VGPU_JOIN_MACHINE_CONFIG:-}
 VGPU_SECRETS=${VGPU_SECRETS:-}
 TALOSCONFIG=${TALOSCONFIG:-}
@@ -100,7 +99,7 @@ export REPO VGPU_PRIVATE_DIR TF_DATA_DIR VGPU_TOFU_STATE VGPU_TOFU_PLAN VGPU_RUN
 export VGPU_COMPAT_MANIFEST VGPU_BUILD_RECORD PROXMOX_VGPU_INVENTORY PROXMOX_VGPU_HOST_VARS
 export TALOS_INSTALLER_ISO TALOS_ISO_FILE TALOS_ISO_VERSION TALOS_TEMPLATE_ID_FILE TALOS_TEMPLATE_STORAGE METALLB_POOL_CIDR PLEX_CLAIM_FILE
 export PROXMOX_VGPU_UNLOCK_VARS PROXMOX_VGPU_MDEV_VARS VGPU_TFVARS PROXMOX_SSH_TARGET PROXMOX_VGPU_NODE
-export NETBOX_URL NETBOX_PROXMOX_DEVICE NETBOX_VGPU_INVENTORY
+export NETBOX_URL NETBOX_VGPU_INVENTORY
 export FLUX_GIT_URL FLUX_GIT_BRANCH FLUX_GIT_PRIVATE_KEY_FILE FLUX_NAMESPACE FLUX_SOURCE_NAME
 export VGPU_FLUX_KUSTOMIZATION VGPU_NAMESPACE VGPU_NODE_LABEL VGPU_JOIN_MACHINE_CONFIG VGPU_SECRETS
 
@@ -181,29 +180,34 @@ verify_proxmox_api_node() {
 }
 
 resolve_proxmox_target() {
-  local fallback_inventory=$PROXMOX_VGPU_INVENTORY resolved_node resolver_output reason
+  local fallback_inventory=$PROXMOX_VGPU_INVENTORY resolved_node resolved_ssh_target resolver_output reason
 
-  if [[ -n "$NETBOX_URL$NETBOX_TOKEN$NETBOX_PROXMOX_DEVICE" ]]; then
-    if [[ -n "$NETBOX_URL" && -n "$NETBOX_TOKEN" && -n "$NETBOX_PROXMOX_DEVICE" ]]; then
+  if [[ -n "$NETBOX_URL$NETBOX_TOKEN" ]]; then
+    if [[ -n "$NETBOX_URL" && -n "$NETBOX_TOKEN" ]]; then
       mkdir -p "$(dirname -- "$NETBOX_VGPU_INVENTORY")"
       cat > "$NETBOX_VGPU_INVENTORY" <<EOF
 plugin: netbox.netbox.nb_inventory
 validate_certs: true
 virtual_machines: false
 device_query_filters:
-  - name: "$NETBOX_PROXMOX_DEVICE"
+  - role: proxmox_node
+  - platform: proxmox-ve
   - status: active
+vm_query_filters:
+  - id: -1
 group_by: []
 groups:
   proxmox_vgpu: true
 EOF
       if resolver_output=$(NETBOX_API="$NETBOX_URL" NETBOX_TOKEN="$NETBOX_TOKEN" ansible-inventory \
         -i "$NETBOX_VGPU_INVENTORY" --list 2>&1); then
-        resolved_node=$NETBOX_PROXMOX_DEVICE
-        [[ "$resolved_node" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ ]] || fail "NetBox returned an unsafe Proxmox device name."
+        [[ $(jq '._meta.hostvars | length' <<<"$resolver_output") == 1 ]] || fail "NetBox must return exactly one active Proxmox node."
+        resolved_node=$(jq -r '._meta.hostvars | keys[0]' <<<"$resolver_output")
+        resolved_ssh_target=$(jq -r --arg host "$resolved_node" '._meta.hostvars[$host].ansible_host // $host' <<<"$resolver_output")
+        [[ "$resolved_node" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ && "$resolved_ssh_target" =~ ^[A-Za-z0-9][A-Za-z0-9.:-]*$ ]] || fail "NetBox returned unsafe Proxmox connection data."
         PROXMOX_VGPU_INVENTORY=$NETBOX_VGPU_INVENTORY
         PROXMOX_VGPU_NODE=$resolved_node
-        PROXMOX_SSH_TARGET=$resolved_node
+        PROXMOX_SSH_TARGET=$resolved_ssh_target
         printf 'Using NetBox inventory for %s.\n' "$resolved_node"
         return
       fi

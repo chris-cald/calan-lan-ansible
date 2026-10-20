@@ -13,7 +13,7 @@ spec:
         app.kubernetes.io/name: nvidia-device-plugin
     spec:
       nodeSelector:
-        vgpu.calan.lan/test: "true"
+        vgpu.example.invalid/test: "true"
       tolerations:
         - operator: Exists
       containers:

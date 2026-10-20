@@ -30,7 +30,8 @@ def test_flux_gpu_smoke_stack_is_isolated_from_default_infrastructure() -> None:
     assert "tests/vgpu" not in infra
     assert "nvidia-device-plugin.yaml" in test_kustomization
     assert "nvidia.com/gpu" in smoke
-    assert "vgpu.calan.lan/test" in smoke
+    assert "vgpu.example.invalid/test" in smoke
+    assert "calan" not in smoke
 
 
 def test_talos_extension_recipe_is_manifest_driven() -> None:

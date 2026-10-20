@@ -9,7 +9,7 @@ spec:
   template:
     spec:
       nodeSelector:
-        vgpu.calan.lan/test: "true"
+        vgpu.example.invalid/test: "true"
       restartPolicy: Never
       containers:
         - name: gpu-smoke
