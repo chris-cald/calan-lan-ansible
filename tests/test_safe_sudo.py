@@ -26,6 +26,18 @@ def test_pvesh_get_is_a_narrow_dispatcher_capability() -> None:
     assert "/cluster/resources" in dispatcher
 
 
+def test_talos_template_qm_capabilities_are_fixed_and_narrow() -> None:
+    dispatcher = read("roles/safe_sudo/files/safe-sudo")
+    assert "qm-nextid)" in dispatcher
+    assert "qm-create-talos-template)" in dispatcher
+    assert "qm-set-talos-disk)" in dispatcher
+    assert "qm-install-talos-iso)" in dispatcher
+    assert "qm-set-talos-installer)" in dispatcher
+    assert "qm-template)" in dispatcher
+    assert "qm capability accepts no arguments" in dispatcher
+    assert 'exec "$QM" create "$vmid" --name "$name"' in dispatcher
+
+
 def test_deployment_playbook_requires_a_typed_confirmation() -> None:
     playbook = read("playbooks/safe-sudo.yml")
     assert "safe_sudo_apply: false" in playbook
@@ -35,5 +47,6 @@ def test_deployment_playbook_requires_a_typed_confirmation() -> None:
 if __name__ == "__main__":
     test_dispatcher_is_default_disabled_and_sudoers_only_runs_it()
     test_pvesh_get_is_a_narrow_dispatcher_capability()
+    test_talos_template_qm_capabilities_are_fixed_and_narrow()
     test_deployment_playbook_requires_a_typed_confirmation()
     print("safe-sudo contract checks passed")

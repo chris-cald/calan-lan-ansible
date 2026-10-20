@@ -12,6 +12,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 CONFIRMATION = "build-clean-talos-installer-template"
 SAFE = re.compile(r"^[A-Za-z0-9._/@:+-]+$")
+SAFE_ISO = re.compile(r"^[A-Za-z0-9._-]+\.iso$")
+SAFE_SUDO = "/usr/local/sbin/safe-sudo"
 
 
 def protected_path(path: Path, name: str) -> None:
@@ -23,7 +25,8 @@ def remote(target: str, argv: list[str], apply: bool, capture: bool = False) -> 
     print("+", argv[0], "[arguments redacted]")
     if not apply:
         return ""
-    result = subprocess.run(["ssh", target, shlex.join(argv)], check=True, text=True, capture_output=capture)
+    command = ["sudo", "-n", SAFE_SUDO, *argv]
+    result = subprocess.run(["ssh", target, shlex.join(command)], check=True, text=True, capture_output=capture)
     return result.stdout if capture else ""
 
 
@@ -49,20 +52,25 @@ def main() -> int:
         raise ValueError(f"template mutation requires --confirmation {CONFIRMATION}")
 
     # qm nextid is Proxmox's collision-free allocator; never infer a VM ID.
-    template_id = remote(args.ssh_target, ["qm", "nextid"], args.apply, capture=True).strip()
+    # qm nextid via safe-sudo is Proxmox's collision-free allocator; never infer a VM ID.
+    template_id = remote(args.ssh_target, ["qm-nextid"], args.apply, capture=True).strip()
     if args.apply and not re.fullmatch(r"[1-9][0-9]*", template_id):
         raise ValueError("qm nextid returned an invalid template ID")
     if not args.apply:
         template_id = "<allocated-by-qm-nextid>"
 
-    remote_iso = f"/var/lib/vz/template/iso/{args.installer_iso.name}"
+    iso_name = args.installer_iso.name
+    if not SAFE_ISO.fullmatch(iso_name):
+        raise ValueError("installer ISO name contains unsupported characters")
+    remote_iso = f"/tmp/talos-installer-{template_id}.iso"
     print("+ scp [installer ISO redacted]")
     if args.apply:
         subprocess.run(["scp", str(args.installer_iso), f"{args.ssh_target}:{remote_iso}"], check=True)
-    remote(args.ssh_target, ["qm", "create", template_id, "--name", args.name, "--machine", "q35", "--bios", "ovmf", "--agent", "enabled=1", "--scsihw", "virtio-scsi-single"], args.apply)
-    remote(args.ssh_target, ["qm", "set", template_id, "--scsi0", f"{args.disk_storage}:32"], args.apply)
-    remote(args.ssh_target, ["qm", "set", template_id, "--ide2", f"local:iso/{args.installer_iso.name},media=cdrom", "--boot", "order=ide2;scsi0"], args.apply)
-    remote(args.ssh_target, ["qm", "template", template_id], args.apply)
+    remote(args.ssh_target, ["qm-install-talos-iso", remote_iso, iso_name], args.apply)
+    remote(args.ssh_target, ["qm-create-talos-template", template_id, args.name], args.apply)
+    remote(args.ssh_target, ["qm-set-talos-disk", template_id, args.disk_storage], args.apply)
+    remote(args.ssh_target, ["qm-set-talos-installer", template_id, iso_name], args.apply)
+    remote(args.ssh_target, ["qm-template", template_id], args.apply)
     if args.apply:
         args.output.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         args.output.write_text(template_id + "\n")

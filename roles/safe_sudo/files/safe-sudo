@@ -170,6 +170,58 @@ case "$cmd" in
     exec "$PVESH" get "$endpoint"
     ;;
 
+  qm-nextid)
+    QM="$(first_executable /usr/sbin/qm /usr/bin/qm)" || die "qm not found"
+    [[ "$#" -eq 0 ]] || die "qm capability accepts no arguments"
+    exec "$QM" nextid
+    ;;
+
+  qm-create-talos-template)
+    QM="$(first_executable /usr/sbin/qm /usr/bin/qm)" || die "qm not found"
+    [[ "$#" -eq 2 ]] || die "qm-create-talos-template requires VM ID and name"
+    vmid="$1"
+    name="$2"
+    [[ "$vmid" =~ ^[1-9][0-9]*$ ]] || die "invalid VM ID"
+    [[ "$name" =~ ^[A-Za-z0-9._-]+$ ]] || die "invalid VM name"
+    exec "$QM" create "$vmid" --name "$name" --machine q35 --bios ovmf --agent enabled=1 --scsihw virtio-scsi-single
+    ;;
+
+  qm-set-talos-disk)
+    QM="$(first_executable /usr/sbin/qm /usr/bin/qm)" || die "qm not found"
+    [[ "$#" -eq 2 ]] || die "qm-set-talos-disk requires VM ID and storage"
+    vmid="$1"
+    storage="$2"
+    [[ "$vmid" =~ ^[1-9][0-9]*$ && "$storage" =~ ^[A-Za-z0-9._-]+$ ]] || die "invalid Talos disk arguments"
+    exec "$QM" set "$vmid" --scsi0 "$storage:32"
+    ;;
+
+  qm-install-talos-iso)
+    INSTALL="$(first_executable /usr/bin/install /bin/install)" || die "install not found"
+    [[ "$#" -eq 2 ]] || die "qm-install-talos-iso requires temporary path and ISO name"
+    source_path="$1"
+    iso_name="$2"
+    [[ "$source_path" =~ ^/tmp/talos-installer-[1-9][0-9]*\.iso$ ]] || die "invalid ISO temporary path"
+    [[ "$iso_name" =~ ^[A-Za-z0-9._-]+\.iso$ ]] || die "invalid ISO name"
+    [[ -f "$source_path" ]] || die "Talos ISO temporary file is absent"
+    "$INSTALL" -o root -g root -m 0644 "$source_path" "/var/lib/vz/template/iso/$iso_name"
+    rm -f "$source_path"
+    ;;
+
+  qm-set-talos-installer)
+    QM="$(first_executable /usr/sbin/qm /usr/bin/qm)" || die "qm not found"
+    [[ "$#" -eq 2 ]] || die "qm-set-talos-installer requires VM ID and ISO name"
+    vmid="$1"
+    iso_name="$2"
+    [[ "$vmid" =~ ^[1-9][0-9]*$ && "$iso_name" =~ ^[A-Za-z0-9._-]+\.iso$ ]] || die "invalid Talos installer arguments"
+    exec "$QM" set "$vmid" --ide2 "local:iso/$iso_name,media=cdrom" --boot "order=ide2;scsi0"
+    ;;
+
+  qm-template)
+    QM="$(first_executable /usr/sbin/qm /usr/bin/qm)" || die "qm not found"
+    [[ "$#" -eq 1 && "$1" =~ ^[1-9][0-9]*$ ]] || die "qm-template requires one VM ID"
+    exec "$QM" template "$1"
+    ;;
+
   lspci)
     LSPCI="$(first_executable /usr/bin/lspci /usr/sbin/lspci)" || die "lspci not found"
     args=("$@")

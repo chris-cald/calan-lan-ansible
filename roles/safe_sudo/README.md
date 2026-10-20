@@ -22,5 +22,10 @@ narrow: `safe-sudo pvesh-get` accepts exactly one of `/version`, `/nodes`,
 `/storage`, `/cluster/status`, `/cluster/resources`, or
 `/nodes/<name>/status` and executes `pvesh get` only.
 
+For the guarded Talos template lifecycle it additionally exposes fixed
+`qm-*` capabilities: allocate an ID, upload one `/tmp/talos-installer-<id>.iso`,
+create the fixed Q35/OVMF VM, add its fixed 32G disk and installer CD-ROM, and
+template it. It never permits arbitrary `qm` arguments.
+
 The generic `sudo` role remains unchanged; use it for its existing behavior,
 not as a substitute for this dispatcher.
