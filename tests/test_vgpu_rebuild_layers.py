@@ -38,6 +38,23 @@ def test_mdev_is_reconciled_before_the_detached_first_vm_lifecycle() -> None:
     assert "var.vgpu_mdev_attach" in tofu
 
 
+def test_template_build_extensions_and_claims_are_explicitly_guarded() -> None:
+    template = read("talos/vgpu-extension/template.py")
+    for required in ("--installer-iso", "--template-vm-id", "--confirmation", "qm", "template"):
+        assert required in template
+    builder = read("talos/vgpu-extension/build.py")
+    for extension in ("siderolabs/qemu-guest-agent", "nvidia-container-toolkit"):
+        assert extension in builder
+    metallb = read("scripts/verify_metallb_allocation.py")
+    assert "ipaddress.ip_network" in metallb
+    claim = read("scripts/plex_claim.py")
+    for required in ("--from-file", "unlink", "kubectl", "delete", "secret"):
+        assert required in claim
+    runbook = read("vgpu-e2e-runbook.sh")
+    for required in ("template.py", "verify_metallb_allocation.py", "plex_claim.py"):
+        assert required in runbook
+
+
 def test_runbook_orders_guest_checks_before_mdev_attachment_and_records_gates() -> None:
     runbook = read("vgpu-e2e-runbook.sh")
     assert "--verify-maintenance-api" in runbook
@@ -71,6 +88,7 @@ if __name__ == "__main__":
     test_rebuild_is_serial_and_keeps_netbox_inventory_protected()
     test_validation_matrix_runs_the_vgpu_and_talos_contracts()
     test_mdev_is_reconciled_before_the_detached_first_vm_lifecycle()
+    test_template_build_extensions_and_claims_are_explicitly_guarded()
     test_runbook_orders_guest_checks_before_mdev_attachment_and_records_gates()
     test_flux_metallb_and_plex_have_explicit_single_node_gates()
     print("vGPU rebuild layer contract checks passed")

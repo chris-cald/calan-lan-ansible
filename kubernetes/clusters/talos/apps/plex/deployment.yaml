@@ -17,6 +17,13 @@ spec:
           resources:
             limits:
               nvidia.com/gpu: 1
+          env:
+            - name: PLEX_CLAIM
+              valueFrom:
+                secretKeyRef:
+                  name: plex-claim
+                  key: claim
+                  optional: true
           volumeMounts:
             - name: config
               mountPath: /config

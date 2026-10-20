@@ -143,7 +143,7 @@ class VgpuE2ERunbookTests(unittest.TestCase):
             self._fake(
                 fake_bin / "python3",
                 "#!/usr/bin/env bash\nprintf 'python3 %s\\n' \"$*\" >> \"$VGPU_FAKE_LOG\"\n"
-                "if [[ \"$*\" == *provision.py* && \"$*\" == *--apply* ]]; then\n"
+                "if [[ \"$*\" == *provision.py* && \"$*\" == *--apply* && \"$*\" != *--verify-maintenance-api* && \"$*\" != *--verify-installed-disk-boot* ]]; then\n"
                 "  mkdir -p \"$VGPU_RUN_DIRECTORY\"\n"
                 "  cat >\"$VGPU_RUN_DIRECTORY/vgpu-e2e.env\" <<'EOF'\n"
                 "export PVE_NODE=stub-pve\nexport VGPU_VM_ID=9000\nexport VGPU_TEMPLATE_VM_ID=8000\n"
@@ -173,7 +173,7 @@ class VgpuE2ERunbookTests(unittest.TestCase):
             password_provider = temp / "become-password"
             self._fake(password_provider, "#!/usr/bin/env bash\nexit 0\n")
             env_file = temp / "runbook.env"
-            for name in ("inventory.ini", "mdev.yml", "compat.yml", "build.json", "vgpu.tfvars"):
+            for name in ("inventory.ini", "mdev.yml", "compat.yml", "build.json", "vgpu.tfvars", "plex.claim"):
                 (temp / name).write_text("stub\n")
             (temp / "mdev.yml").write_text("proxmox_vgpu_mdev_type: 'nvidia-230'\n")
             relative_inventory = os.path.relpath(temp / "inventory.ini", ROOT)
@@ -194,6 +194,11 @@ class VgpuE2ERunbookTests(unittest.TestCase):
                 f"export PROXMOX_VGPU_UNLOCK_VARS={temp / 'unlock.yml'}\n"
                 f"export PROXMOX_VGPU_MDEV_VARS={temp / 'mdev.yml'}\n"
                 f"export VGPU_TFVARS={temp / 'vgpu.tfvars'}\n"
+                "export VGPU_TEMPLATE_VM_ID=8000\n"
+                "export VGPU_TEMPLATE_ISO=/protected/talos-installer.iso\n"
+                "export VGPU_TEMPLATE_STORAGE=local-lvm\n"
+                "export METALLB_POOL_CIDR=192.0.2.0/24\n"
+                f"export PLEX_CLAIM_FILE={temp / 'plex.claim'}\n"
                 "export PROXMOX_SSH_TARGET=stub-pve\n"
                 "export PROXMOX_VGPU_NODE=stub-pve\n"
                 "export FLUX_GIT_URL=ssh://example.invalid/repo.git\n"
@@ -221,6 +226,11 @@ class VgpuE2ERunbookTests(unittest.TestCase):
             self.assertIn("uname -r", commands)
             self.assertIn("flux bootstrap git", commands)
             self.assertIn("flux reconcile kustomization vgpu-test", commands)
+            self.assertIn("flux reconcile kustomization metallb-config", commands)
+            self.assertIn("flux reconcile kustomization plex", commands)
+            self.assertIn("template.py", commands)
+            self.assertIn("verify_metallb_allocation.py", commands)
+            self.assertIn("plex_claim.py", commands)
             self.assertIn("kubectl -n vgpu-test logs job/gpu-smoke", commands)
             self.assertIn("tofu", commands)
             self.assertIn("-var=vgpu_test_node_name=stub-pve", commands)
@@ -317,7 +327,7 @@ class VgpuE2ERunbookTests(unittest.TestCase):
                 ["bash", SCRIPT, "--env", str(env_file), "--apply-unlock"],
                 cwd=ROOT,
                 env=env | {"VGPU_E2E_AUTO_APPROVE": "0", "VGPU_E2E_NONINTERACTIVE": "0", "VGPU_E2E_INTERACTIVE": "1"},
-                input="y\nn\ny\ny\ny\ny\ny\ny\n",
+                input="y\nn\ny\ny\ny\ny\ny\ny\ny\ny\n",
                 capture_output=True,
                 text=True,
             )

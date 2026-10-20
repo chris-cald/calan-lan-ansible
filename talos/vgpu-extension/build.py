@@ -30,6 +30,7 @@ BUILD_REQUIRED = {
     "extension_output_path",
 }
 OUTPUT_REQUIRED = {"kernel_image", "extension_image", "installer_image"}
+REQUIRED_TALOS_EXTENSIONS = ("siderolabs/qemu-guest-agent", "nvidia-container-toolkit")
 
 
 def load(path: Path) -> dict[str, str]:
@@ -179,6 +180,7 @@ def main() -> int:
         f"VGPU_DRIVER_PATH={driver_path}",
         f"VGPU_DRIVER_SHA256={values['guest_driver_artifact_sha256']}",
         f"BUILD_RESULT_PATH={result_path}",
+        f"TALOS_EXTENSIONS={','.join(REQUIRED_TALOS_EXTENSIONS)}",
     ]
     if nvenc_patch_path:
         common.extend(

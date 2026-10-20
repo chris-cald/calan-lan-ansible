@@ -228,7 +228,13 @@ Success:
 
 The tracked Flux workload proves device visibility via nvidia-smi; it is not a CUDA compute kernel. Add a temporary CUDA Job only if compute proof is needed.
 
-7. Failure checks
+7. Verify MetalLB and consume the Plex claim
+
+After the GPU smoke proof, reconcile `metallb-release`, `metallb-config`, and `plex`; wait for each Flux Kustomization. Apply `kubernetes/clusters/talos/tests/metallb-loadbalancer.yaml` and run `scripts/verify_metallb_allocation.py` with the protected NetBox-reserved CIDR. Only then run `scripts/plex_claim.py --apply --confirmation consume-plex-claim-after-platform-gates` with a protected claim file. It restarts Plex, waits for rollout, then deletes both the Kubernetes Secret and claim file on success or failure.
+
+Success: MetalLB allocated one address inside the reserved pool; Plex has started with the claim and neither claim source nor Secret remains.
+
+8. Failure checks
 
 ```sh
   # Flux

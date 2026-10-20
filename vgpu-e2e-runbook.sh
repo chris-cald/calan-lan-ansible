@@ -71,6 +71,11 @@ PROXMOX_VGPU_HOST_VARS=${PROXMOX_VGPU_HOST_VARS:-$VGPU_PRIVATE_DIR/ansible/vgpu-
 PROXMOX_VGPU_UNLOCK_VARS=${PROXMOX_VGPU_UNLOCK_VARS:-$VGPU_PRIVATE_DIR/ansible/vgpu-unlock.yml}
 PROXMOX_VGPU_MDEV_VARS=${PROXMOX_VGPU_MDEV_VARS:-$VGPU_PRIVATE_DIR/ansible/vgpu-mdev.yml}
 VGPU_TFVARS=${VGPU_TFVARS:-$VGPU_PRIVATE_DIR/tofu/vgpu-test.tfvars}
+VGPU_TEMPLATE_VM_ID=${VGPU_TEMPLATE_VM_ID:-}
+VGPU_TEMPLATE_ISO=${VGPU_TEMPLATE_ISO:-}
+VGPU_TEMPLATE_STORAGE=${VGPU_TEMPLATE_STORAGE:-}
+METALLB_POOL_CIDR=${METALLB_POOL_CIDR:-}
+PLEX_CLAIM_FILE=${PLEX_CLAIM_FILE:-}
 PROXMOX_SSH_TARGET=${PROXMOX_SSH_TARGET:-}
 PROXMOX_VGPU_NODE=${PROXMOX_VGPU_NODE:-}
 NETBOX_URL=${NETBOX_URL:-}
@@ -91,6 +96,7 @@ TALOSCONFIG=${TALOSCONFIG:-}
 
 export REPO VGPU_PRIVATE_DIR TF_DATA_DIR VGPU_TOFU_STATE VGPU_TOFU_PLAN VGPU_RUN_DIRECTORY VGPU_RCA_DIRECTORY
 export VGPU_COMPAT_MANIFEST VGPU_BUILD_RECORD PROXMOX_VGPU_INVENTORY PROXMOX_VGPU_HOST_VARS
+export VGPU_TEMPLATE_VM_ID VGPU_TEMPLATE_ISO VGPU_TEMPLATE_STORAGE METALLB_POOL_CIDR PLEX_CLAIM_FILE
 export PROXMOX_VGPU_UNLOCK_VARS PROXMOX_VGPU_MDEV_VARS VGPU_TFVARS PROXMOX_SSH_TARGET PROXMOX_VGPU_NODE
 export NETBOX_URL NETBOX_PROXMOX_DEVICE NETBOX_VGPU_INVENTORY
 export FLUX_GIT_URL FLUX_GIT_BRANCH FLUX_GIT_PRIVATE_KEY_FILE FLUX_NAMESPACE FLUX_SOURCE_NAME
@@ -695,6 +701,14 @@ on_error() {
   local rc=$?
   trap - ERR
   printf '\nCHECKPOINT FAILED: %s\n' "$CURRENT_STAGE" >&2
+  python3 "$REPO/scripts/vgpu_layer_evidence.py" \
+    --directory "$VGPU_RCA_DIRECTORY" \
+    --layer "${CURRENT_STAGE// /-}" \
+    --status failed \
+    --command "$CURRENT_STAGE" \
+    --exit-status "$rc" \
+    --reset protected-reset-required \
+    --next-gate stop-and-diagnose || true
   diagnostics
   if ((GUEST_CHECKPOINT_REACHED)); then
     if is_interactive; then
@@ -727,6 +741,7 @@ run git diff --check
 flux bootstrap --help >/dev/null 2>&1 || fail "The installed flux command is not the Flux CD CLI. Install Flux CD CLI before continuing."
 verify_ansible_connectivity
 verify_become_access
+record_layer protected-input-inventory-validation ansible-read-only none proxmox-vgpu-host
 
 header "review Proxmox vGPU Manager compatibility"
 warn_unvalidated_host_compatibility
@@ -760,6 +775,7 @@ if [[ "$APPLY_UNLOCK" == 1 ]]; then
 else
   printf 'Skipping optional self-supported DualCoder vGPU unlock; rerun with --apply-unlock to request it.\n'
 fi
+record_layer proxmox-vgpu-host ansible-proxmox-vgpu protected-host-reset mdev-profile
 
 header "discover Proxmox GPU and mdev inputs"
 discover_mdev_inputs
@@ -775,10 +791,25 @@ run python3 talos/vgpu-extension/build.py --dry-run "$VGPU_COMPAT_MANIFEST"
 header "build immutable Talos vGPU artifacts"
 confirm_mutation 'Build and push the protected Talos kernel, extension, and installer?'
 run python3 talos/vgpu-extension/build.py "$VGPU_COMPAT_MANIFEST"
+record_layer immutable-talos-build talos-vgpu-build protected-artifact-cleanup clean-template
+
+header "build clean Talos installer template"
+require_value VGPU_TEMPLATE_VM_ID 'Clean Talos template VM ID'
+require_value VGPU_TEMPLATE_ISO 'Protected Talos installer ISO path on Proxmox'
+require_value VGPU_TEMPLATE_STORAGE 'Proxmox template disk storage'
+confirm_mutation 'Create the clean installer-only Talos template?'
+run python3 talos/vgpu-extension/template.py \
+  --ssh-target "$PROXMOX_SSH_TARGET" \
+  --template-vm-id "$VGPU_TEMPLATE_VM_ID" \
+  --installer-iso "$VGPU_TEMPLATE_ISO" \
+  --storage "$VGPU_TEMPLATE_STORAGE" \
+  --apply \
+  --confirmation build-clean-talos-installer-template
 
 header "validate Proxmox mediated-device profile"
 printf 'Proxmox VM will own the selected mediated device; persistent mdevctl definitions are not used for one-slot profiles.\n'
 run ssh "$PROXMOX_SSH_TARGET" 'systemctl is-active nvidia-vgpud nvidia-vgpu-mgr; mdevctl types'
+record_layer mdev-profile-validation mdevctl-types mdev-cleanup immutable-talos-build
 
 header "plan disposable vGPU VM"
 printf 'The protected tfvars must set vgpu_test_apply=true and vgpu_test_confirmation=apply-disposable-vgpu-test.\n'
@@ -788,7 +819,7 @@ run tofu -chdir="$REPO/tofu/vgpu-test" plan -input=false -state="$VGPU_TOFU_STAT
 run tofu -chdir="$REPO/tofu/vgpu-test" show "$VGPU_TOFU_PLAN"
 
 header "create disposable vGPU VM"
-confirm_mutation 'Create and start the disposable Proxmox VM with the mediated device?'
+confirm_mutation 'Create and start the disposable Proxmox VM without a mediated device?'
 run tofu -chdir="$REPO/tofu/vgpu-test" apply -input=false -state="$VGPU_TOFU_STATE" "$VGPU_TOFU_PLAN"
 run tofu -chdir="$REPO/tofu/vgpu-test" output -state="$VGPU_TOFU_STATE" vgpu_test
 
@@ -799,6 +830,7 @@ run python3 talos/vgpu-extension/provision.py \
   --build-record "$VGPU_BUILD_RECORD" \
   --apply \
   --verify-maintenance-api
+record_layer clean-installer-template talos-maintenance-api template-reset disposable-talos-install
 
 header "provision Talos guest"
 run python3 talos/vgpu-extension/provision.py \
@@ -867,6 +899,7 @@ capture kubectl get nodes -l "$VGPU_NODE_LABEL" -o name
 [[ "$CAPTURED_OUTPUT" == "node/$K8S_NODE" ]] || fail "Expected exactly generated node/$K8S_NODE to have $VGPU_NODE_LABEL; found: ${CAPTURED_OUTPUT:-none}"
 run flux reconcile source git "$FLUX_SOURCE_NAME" -n "$FLUX_NAMESPACE"
 run flux wait --for=condition=ready gitrepositories "$FLUX_SOURCE_NAME" -n "$FLUX_NAMESPACE" --timeout=5m
+record_layer flux-git-source flux-source-ready flux-bootstrap gpu-reconciliation
 run kubectl apply -f kubernetes/clusters/talos/tests/vgpu-flux.yaml
 run flux resume kustomization "$VGPU_FLUX_KUSTOMIZATION" -n "$FLUX_NAMESPACE"
 run flux reconcile kustomization "$VGPU_FLUX_KUSTOMIZATION" -n "$FLUX_NAMESPACE" --with-source
@@ -881,6 +914,32 @@ capture kubectl -n "$VGPU_NAMESPACE" get pods --no-headers
 POD_COUNT=$(printf '%s\n' "$CAPTURED_OUTPUT" | awk 'NF { count++ } END { print count + 0 }')
 [[ "$POD_COUNT" == 2 ]] || fail "Expected exactly two Flux-reconciled pods before the smoke Job TTL, found: $POD_COUNT"
 run kubectl -n "$VGPU_NAMESPACE" logs job/gpu-smoke
+record_layer disposable-talos-vm gpu-smoke disposable-vm-reset metallb
 
-printf '\nSUCCESS: Proxmox vGPU, Talos, Flux, device plugin, and gpu-smoke completed.\n'
+header "verify MetalLB release, config, and allocation"
+require_value METALLB_POOL_CIDR 'Protected NetBox-reserved MetalLB pool CIDR'
+run flux reconcile kustomization metallb-config -n "$FLUX_NAMESPACE" --with-source
+run flux wait --for=condition=ready kustomizations/metallb-release -n "$FLUX_NAMESPACE" --timeout=5m
+run flux wait --for=condition=ready kustomizations/metallb-config -n "$FLUX_NAMESPACE" --timeout=5m
+run kubectl apply -f kubernetes/clusters/talos/tests/metallb-loadbalancer.yaml
+run python3 scripts/verify_metallb_allocation.py \
+  --kubeconfig "$KUBECONFIG" \
+  --namespace "$VGPU_NAMESPACE" \
+  --service metallb-allocation \
+  --pool "$METALLB_POOL_CIDR"
+record_layer metallb-allocation metallb-loadbalancer-allocation metallb-test-cleanup plex-claim
+
+header "reconcile Plex and consume its one-time claim"
+run flux reconcile kustomization plex -n "$FLUX_NAMESPACE" --with-source
+run flux wait --for=condition=ready kustomizations/plex -n "$FLUX_NAMESPACE" --timeout=5m
+require_file PLEX_CLAIM_FILE 'Protected one-time Plex claim file'
+confirm_mutation 'Consume and delete the protected Plex claim after all platform gates?'
+run python3 scripts/plex_claim.py \
+  --kubeconfig "$KUBECONFIG" \
+  --claim-file "$PLEX_CLAIM_FILE" \
+  --apply \
+  --confirmation consume-plex-claim-after-platform-gates
+record_layer plex-claim plex-claim-consume plex-claim-cleanup complete
+
+printf '\nSUCCESS: Proxmox vGPU, Talos, Flux, MetalLB, and Plex claim gates completed.\n'
 printf 'The script did not create a host rollback. Preserve evidence and use the protected snapshot procedure if cleanup is required.\n'
