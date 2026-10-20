@@ -71,9 +71,9 @@ PROXMOX_VGPU_HOST_VARS=${PROXMOX_VGPU_HOST_VARS:-$VGPU_PRIVATE_DIR/ansible/vgpu-
 PROXMOX_VGPU_UNLOCK_VARS=${PROXMOX_VGPU_UNLOCK_VARS:-$VGPU_PRIVATE_DIR/ansible/vgpu-unlock.yml}
 PROXMOX_VGPU_MDEV_VARS=${PROXMOX_VGPU_MDEV_VARS:-$VGPU_PRIVATE_DIR/ansible/vgpu-mdev.yml}
 VGPU_TFVARS=${VGPU_TFVARS:-$VGPU_PRIVATE_DIR/tofu/vgpu-test.tfvars}
-VGPU_TEMPLATE_VM_ID=${VGPU_TEMPLATE_VM_ID:-}
-VGPU_TEMPLATE_ISO=${VGPU_TEMPLATE_ISO:-}
-VGPU_TEMPLATE_STORAGE=${VGPU_TEMPLATE_STORAGE:-}
+TALOS_INSTALLER_ISO=${TALOS_INSTALLER_ISO:-$VGPU_PRIVATE_DIR/talos/installer.iso}
+TALOS_TEMPLATE_ID_FILE=${TALOS_TEMPLATE_ID_FILE:-$VGPU_PRIVATE_DIR/talos/template-vm-id}
+TALOS_TEMPLATE_STORAGE=${TALOS_TEMPLATE_STORAGE:-local-lvm}
 METALLB_POOL_CIDR=${METALLB_POOL_CIDR:-}
 PLEX_CLAIM_FILE=${PLEX_CLAIM_FILE:-}
 PROXMOX_SSH_TARGET=${PROXMOX_SSH_TARGET:-}
@@ -96,7 +96,7 @@ TALOSCONFIG=${TALOSCONFIG:-}
 
 export REPO VGPU_PRIVATE_DIR TF_DATA_DIR VGPU_TOFU_STATE VGPU_TOFU_PLAN VGPU_RUN_DIRECTORY VGPU_RCA_DIRECTORY
 export VGPU_COMPAT_MANIFEST VGPU_BUILD_RECORD PROXMOX_VGPU_INVENTORY PROXMOX_VGPU_HOST_VARS
-export VGPU_TEMPLATE_VM_ID VGPU_TEMPLATE_ISO VGPU_TEMPLATE_STORAGE METALLB_POOL_CIDR PLEX_CLAIM_FILE
+export TALOS_INSTALLER_ISO TALOS_TEMPLATE_ID_FILE TALOS_TEMPLATE_STORAGE METALLB_POOL_CIDR PLEX_CLAIM_FILE
 export PROXMOX_VGPU_UNLOCK_VARS PROXMOX_VGPU_MDEV_VARS VGPU_TFVARS PROXMOX_SSH_TARGET PROXMOX_VGPU_NODE
 export NETBOX_URL NETBOX_PROXMOX_DEVICE NETBOX_VGPU_INVENTORY
 export FLUX_GIT_URL FLUX_GIT_BRANCH FLUX_GIT_PRIVATE_KEY_FILE FLUX_NAMESPACE FLUX_SOURCE_NAME
@@ -786,25 +786,26 @@ require_file VGPU_TFVARS 'Protected OpenTofu vGPU variables path'
 
 header "offline compatibility validation"
 run python3 tests/validate_vgpu_compatibility_manifest.py "$VGPU_COMPAT_MANIFEST"
-run python3 talos/vgpu-extension/build.py --dry-run "$VGPU_COMPAT_MANIFEST"
+run python3 talos/vgpu-extension/build.py --dry-run --installer-iso "$TALOS_INSTALLER_ISO" "$VGPU_COMPAT_MANIFEST"
 
 header "build immutable Talos vGPU artifacts"
 confirm_mutation 'Build and push the protected Talos kernel, extension, and installer?'
-run python3 talos/vgpu-extension/build.py "$VGPU_COMPAT_MANIFEST"
+run python3 talos/vgpu-extension/build.py --installer-iso "$TALOS_INSTALLER_ISO" "$VGPU_COMPAT_MANIFEST"
 record_layer immutable-talos-build talos-vgpu-build protected-artifact-cleanup clean-template
 
 header "build clean Talos installer template"
-require_value VGPU_TEMPLATE_VM_ID 'Clean Talos template VM ID'
-require_value VGPU_TEMPLATE_ISO 'Protected Talos installer ISO path on Proxmox'
-require_value VGPU_TEMPLATE_STORAGE 'Proxmox template disk storage'
+require_file TALOS_INSTALLER_ISO 'Generated Talos installer ISO'
 confirm_mutation 'Create the clean installer-only Talos template?'
 run python3 talos/vgpu-extension/template.py \
   --ssh-target "$PROXMOX_SSH_TARGET" \
-  --template-vm-id "$VGPU_TEMPLATE_VM_ID" \
-  --installer-iso "$VGPU_TEMPLATE_ISO" \
-  --storage "$VGPU_TEMPLATE_STORAGE" \
+  --installer-iso "$TALOS_INSTALLER_ISO" \
+  --disk-storage "$TALOS_TEMPLATE_STORAGE" \
+  --output "$TALOS_TEMPLATE_ID_FILE" \
   --apply \
   --confirmation build-clean-talos-installer-template
+require_file TALOS_TEMPLATE_ID_FILE 'Generated Talos template ID'
+TALOS_TEMPLATE_VM_ID=$(tr -d '[:space:]' < "$TALOS_TEMPLATE_ID_FILE")
+[[ "$TALOS_TEMPLATE_VM_ID" =~ ^[1-9][0-9]*$ ]] || fail 'Generated Talos template ID is invalid.'
 
 header "validate Proxmox mediated-device profile"
 printf 'Proxmox VM will own the selected mediated device; persistent mdevctl definitions are not used for one-slot profiles.\n'
@@ -815,7 +816,7 @@ header "plan disposable vGPU VM"
 printf 'The protected tfvars must set vgpu_test_apply=true and vgpu_test_confirmation=apply-disposable-vgpu-test.\n'
 run tofu -chdir="$REPO/tofu/vgpu-test" init -backend=false -input=false
 run tofu -chdir="$REPO/tofu/vgpu-test" validate
-run tofu -chdir="$REPO/tofu/vgpu-test" plan -input=false -state="$VGPU_TOFU_STATE" -var-file="$VGPU_TFVARS" -var="vgpu_test_node_name=$PROXMOX_VGPU_NODE" -var="vgpu_mdev_attach=false" -out="$VGPU_TOFU_PLAN"
+run tofu -chdir="$REPO/tofu/vgpu-test" plan -input=false -state="$VGPU_TOFU_STATE" -var-file="$VGPU_TFVARS" -var="vgpu_test_node_name=$PROXMOX_VGPU_NODE" -var="vgpu_test_template_vm_id=$TALOS_TEMPLATE_VM_ID" -var="vgpu_mdev_attach=false" -out="$VGPU_TOFU_PLAN"
 run tofu -chdir="$REPO/tofu/vgpu-test" show "$VGPU_TOFU_PLAN"
 
 header "create disposable vGPU VM"
@@ -873,7 +874,7 @@ run python3 talos/vgpu-extension/provision.py \
 
 header "attach the vGPU profile and cold reboot"
 confirm_mutation 'Attach the selected vGPU profile and cold reboot the validated Talos VM?'
-run tofu -chdir="$REPO/tofu/vgpu-test" plan -input=false -state="$VGPU_TOFU_STATE" -var-file="$VGPU_TFVARS" -var="vgpu_test_node_name=$PROXMOX_VGPU_NODE" -var="vgpu_mdev_attach=true" -out="$VGPU_TOFU_PLAN"
+run tofu -chdir="$REPO/tofu/vgpu-test" plan -input=false -state="$VGPU_TOFU_STATE" -var-file="$VGPU_TFVARS" -var="vgpu_test_node_name=$PROXMOX_VGPU_NODE" -var="vgpu_test_template_vm_id=$TALOS_TEMPLATE_VM_ID" -var="vgpu_mdev_attach=true" -out="$VGPU_TOFU_PLAN"
 run tofu -chdir="$REPO/tofu/vgpu-test" apply -input=false -state="$VGPU_TOFU_STATE" "$VGPU_TOFU_PLAN"
 run ssh "$PROXMOX_SSH_TARGET" "qm stop '$VGPU_VM_ID'; qm wait '$VGPU_VM_ID'; qm start '$VGPU_VM_ID'"
 run talosctl --talosconfig "$TALOSCONFIG" --endpoints "$TALOS_ENDPOINT" --nodes "$TALOS_NODE" health --wait-timeout=10m

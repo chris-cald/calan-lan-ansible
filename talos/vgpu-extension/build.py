@@ -109,6 +109,7 @@ def checkout(workspace: Path, name: str, url: str, revision: str, dry_run: bool)
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--installer-iso", type=Path)
     parser.add_argument("manifest", type=Path)
     args = parser.parse_args()
 
@@ -128,7 +129,7 @@ def main() -> int:
     result_path = Path(values["build_result_path"])
     output_path = Path(values["extension_output_path"])
     driver_path = Path(values["guest_driver_artifact_path"])
-    protected_paths = (workspace, result_path, output_path, driver_path)
+    protected_paths = (workspace, result_path, output_path, driver_path, *( (args.installer_iso,) if args.installer_iso else () ))
     if not all(path.is_absolute() for path in protected_paths):
         raise ValueError("builder workspace, result, output, and driver paths must be absolute")
     if any(path.resolve().is_relative_to(ROOT) for path in protected_paths):
@@ -182,6 +183,8 @@ def main() -> int:
         f"BUILD_RESULT_PATH={result_path}",
         f"TALOS_EXTENSIONS={','.join(REQUIRED_TALOS_EXTENSIONS)}",
     ]
+    if args.installer_iso:
+        common.append(f"INSTALLER_ISO_PATH={args.installer_iso}")
     if nvenc_patch_path:
         common.extend(
             [
@@ -203,6 +206,8 @@ def main() -> int:
 
     result = json.loads(result_path.read_text())
     validate_result(result)
+    if args.installer_iso and not args.installer_iso.is_file():
+        raise ValueError("vgpu-imager did not produce the requested installer ISO")
     for field in OUTPUT_REQUIRED:
         run(["crane", "manifest", result[field]])
 

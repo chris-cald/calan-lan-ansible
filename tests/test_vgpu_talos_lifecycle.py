@@ -60,7 +60,7 @@ class VgpuTalosLifecycleTests(unittest.TestCase):
                 {
                     "PVE_NODE": "pve-test",
                     "VGPU_VM_ID": "9000",
-                    "VGPU_TEMPLATE_VM_ID": "8000",
+                    "TALOS_TEMPLATE_VM_ID": "8000",
                     "VGPU_MDEV_UUID": "00000000-0000-0000-0000-000000000001",
                     "VGPU_PARENT_PCI_DEVICE": "0000:01:00.0",
                     "VGPU_BUILD_RECORD": "/protected/run/build.json",

@@ -40,8 +40,13 @@ def test_mdev_is_reconciled_before_the_detached_first_vm_lifecycle() -> None:
 
 def test_template_build_extensions_and_claims_are_explicitly_guarded() -> None:
     template = read("talos/vgpu-extension/template.py")
-    for required in ("--installer-iso", "--template-vm-id", "--confirmation", "qm", "template"):
+    for required in ("--installer-iso", "qm nextid", "--disk-storage", "scp", "--confirmation", "qm", "template"):
         assert required in template
+    assert "--template-vm-id" not in template
+    runbook = read("vgpu-e2e-runbook.sh")
+    assert "TALOS_INSTALLER_ISO" in runbook
+    assert "TALOS_TEMPLATE_STORAGE" in runbook
+    assert "VGPU_TEMPLATE_" not in runbook
     builder = read("talos/vgpu-extension/build.py")
     for extension in ("siderolabs/qemu-guest-agent", "nvidia-container-toolkit"):
         assert extension in builder

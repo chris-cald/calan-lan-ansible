@@ -22,7 +22,7 @@ TALOS_DEFAULT_POD_CIDR = ipaddress.ip_network("10.244.0.0/16")
 RECORD_KEYS = (
     "PVE_NODE",
     "VGPU_VM_ID",
-    "VGPU_TEMPLATE_VM_ID",
+    "TALOS_TEMPLATE_VM_ID",
     "VGPU_MDEV_UUID",
     "VGPU_PARENT_PCI_DEVICE",
     "VGPU_BUILD_RECORD",
@@ -236,7 +236,7 @@ def main() -> int:
     values = {
         "PVE_NODE": str(handoff["pve_node"]),
         "VGPU_VM_ID": str(handoff["vm_id"]),
-        "VGPU_TEMPLATE_VM_ID": str(handoff["template_vm_id"]),
+        "TALOS_TEMPLATE_VM_ID": str(handoff["template_vm_id"]),
         "VGPU_MDEV_UUID": str(handoff["mdev_uuid"]),
         "VGPU_PARENT_PCI_DEVICE": str(handoff["parent_pci_device"]),
         "VGPU_BUILD_RECORD": str(args.build_record),
