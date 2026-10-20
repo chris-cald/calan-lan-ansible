@@ -36,6 +36,7 @@ def main() -> int:
         urllib.parse.urljoin(base_url, "api/dcim/devices/") + "?" + query,
         headers={
             "Accept": "application/json",
+            "Content-Type": "application/json",
             "Authorization": f"{scheme} {token}",
             "User-Agent": "calan-netbox-vgpu-inventory/1",
         },
