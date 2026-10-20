@@ -7,7 +7,7 @@ import argparse
 import hashlib
 import json
 import shutil
-import tempfile
+import subprocess
 import urllib.request
 from pathlib import Path
 
@@ -57,9 +57,15 @@ def main() -> int:
         raise ValueError("use either --file or --version, not both")
 
     def fetch(url: str) -> bytes:
-        request = urllib.request.Request(url, headers={"User-Agent": "calan-talos-iso-resolver/1"})
-        with urllib.request.urlopen(request, timeout=60) as response:  # noqa: S310
-            return response.read()
+        if url == LATEST_URL:
+            request = urllib.request.Request(url, headers={"User-Agent": "calan-talos-iso-resolver/1"})
+            with urllib.request.urlopen(request, timeout=60) as response:  # noqa: S310
+                return response.read()
+        return subprocess.run(
+            ["curl", "--fail", "--location", "--proto", "=https", "--silent", url],
+            check=True,
+            capture_output=True,
+        ).stdout
 
     result = resolve(args.output, args.file, args.version, fetch)
     record = args.record or args.output.with_suffix(args.output.suffix + ".json")
