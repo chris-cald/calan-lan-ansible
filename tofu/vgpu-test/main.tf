@@ -21,8 +21,10 @@ resource "proxmox_virtual_environment_vm" "vgpu_test" {
   }
 
   clone {
-    vm_id = var.vgpu_test_template_vm_id
-    full  = true
+    vm_id        = var.vgpu_test_template_vm_id
+    node_name    = var.vgpu_test_node_name
+    datastore_id = var.vgpu_test_clone_storage
+    full         = true
   }
 
   dynamic "hostpci" {

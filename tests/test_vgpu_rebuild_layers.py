@@ -36,6 +36,8 @@ def test_mdev_is_reconciled_before_the_detached_first_vm_lifecycle() -> None:
     tofu = read("tofu/vgpu-test/main.tf")
     assert "dynamic \"hostpci\"" in tofu
     assert "var.vgpu_mdev_attach" in tofu
+    assert "node_name    = var.vgpu_test_node_name" in tofu
+    assert "datastore_id = var.vgpu_test_clone_storage" in tofu
 
 
 def test_template_build_extensions_and_claims_are_explicitly_guarded() -> None:

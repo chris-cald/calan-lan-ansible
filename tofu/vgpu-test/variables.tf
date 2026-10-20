@@ -46,6 +46,12 @@ variable "vgpu_test_vm_name" {
   default = "vgpu-talos-test"
 }
 
+variable "vgpu_test_clone_storage" {
+  description = "Destination storage for the disposable VM full clone."
+  type        = string
+  default     = "local-lvm"
+}
+
 variable "vgpu_mdev_attach" {
   description = "Attach the selected vGPU profile only after installed-disk validation."
   type        = bool
