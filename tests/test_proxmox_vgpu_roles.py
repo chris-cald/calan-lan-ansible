@@ -67,6 +67,9 @@ def test_host_role_uses_namespaced_facts_and_verifies_manager_sha256() -> None:
     assert "Reboot Proxmox vGPU host before Manager installation" in tasks
     assert "Reboot Proxmox vGPU host after NVIDIA vGPU Manager installation" in tasks
     assert "Reboot Proxmox vGPU host" not in handlers
+    assert "Enable and start NVIDIA vGPU services" in tasks
+    assert "nvidia-vgpud.service" in tasks
+    assert "nvidia-vgpu-mgr.service" in tasks
     assert hashlib.sha256(b"verified manager artifact").hexdigest() == expected.lower()
     assert hashlib.sha256(b"different artifact").hexdigest() != expected.lower()
 

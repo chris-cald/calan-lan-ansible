@@ -302,3 +302,15 @@
       when:
         - proxmox_vgpu_host_reboot | bool
         - proxmox_vgpu_host_reboot_required | bool
+
+    - name: Enable and start NVIDIA vGPU services
+      ansible.builtin.systemd:
+        name: "{{ item }}"
+        enabled: true
+        state: started
+      loop:
+        - nvidia-vgpud.service
+        - nvidia-vgpu-mgr.service
+      when: >-
+        proxmox_vgpu_host_manager_dkms_installed | bool or
+        proxmox_vgpu_host_manager_install.changed | bool
