@@ -40,7 +40,7 @@ def test_mdev_is_reconciled_before_the_detached_first_vm_lifecycle() -> None:
 
 def test_template_build_extensions_and_claims_are_explicitly_guarded() -> None:
     template = read("talos/vgpu-extension/template.py")
-    for required in ("--installer-iso", "qm nextid", "--disk-storage", "scp", "--confirmation", "qm", "template"):
+    for required in ("--installer-iso", "pvesh-get", "--disk-storage", "scp", "--confirmation", "qm", "template"):
         assert required in template
     assert "--template-vm-id" not in template
     runbook = read("vgpu-e2e-runbook.sh")

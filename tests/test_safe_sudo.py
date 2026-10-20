@@ -28,14 +28,18 @@ def test_pvesh_get_is_a_narrow_dispatcher_capability() -> None:
 
 def test_talos_template_qm_capabilities_are_fixed_and_narrow() -> None:
     dispatcher = read("roles/safe_sudo/files/safe-sudo")
-    assert "qm-nextid)" in dispatcher
+    assert "qm-nextid)" not in dispatcher
+    assert "/cluster/nextid" in dispatcher
     assert "qm-create-talos-template)" in dispatcher
     assert "qm-set-talos-disk)" in dispatcher
     assert "qm-install-talos-iso)" in dispatcher
     assert "qm-set-talos-installer)" in dispatcher
     assert "qm-template)" in dispatcher
-    assert "qm capability accepts no arguments" in dispatcher
+    assert "qm-create-talos-template requires VM ID and name" in dispatcher
     assert 'exec "$QM" create "$vmid" --name "$name"' in dispatcher
+    template = read("talos/vgpu-extension/template.py")
+    assert '"pvesh-get", "/cluster/nextid"' in template
+    assert '"qm-nextid"' not in template
 
 
 def test_deployment_playbook_requires_a_typed_confirmation() -> None:

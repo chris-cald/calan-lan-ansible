@@ -52,10 +52,12 @@ def main() -> int:
         raise ValueError(f"template mutation requires --confirmation {CONFIRMATION}")
 
     # qm nextid is Proxmox's collision-free allocator; never infer a VM ID.
-    # qm nextid via safe-sudo is Proxmox's collision-free allocator; never infer a VM ID.
-    template_id = remote(args.ssh_target, ["qm-nextid"], args.apply, capture=True).strip()
-    if args.apply and not re.fullmatch(r"[1-9][0-9]*", template_id):
-        raise ValueError("qm nextid returned an invalid template ID")
+    # Proxmox's cluster nextid resource is collision-free; never infer a VM ID.
+    nextid_output = remote(args.ssh_target, ["pvesh-get", "/cluster/nextid"], args.apply, capture=True).strip()
+    nextids = re.findall(r"(?<![0-9])[1-9][0-9]*(?![0-9])", nextid_output)
+    template_id = nextids[0] if len(nextids) == 1 else ""
+    if args.apply and not template_id:
+        raise ValueError("Proxmox cluster nextid returned an invalid template ID")
     if not args.apply:
         template_id = "<allocated-by-qm-nextid>"
 
