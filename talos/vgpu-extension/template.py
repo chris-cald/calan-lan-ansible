@@ -73,6 +73,7 @@ def main() -> int:
     remote(args.ssh_target, ["qm-set-talos-disk", template_id, args.disk_storage], args.apply)
     remote(args.ssh_target, ["qm-set-talos-installer", template_id, iso_name], args.apply)
     remote(args.ssh_target, ["qm-template", template_id], args.apply)
+    remote(args.ssh_target, ["qm-verify-talos-template", template_id], args.apply)
     if args.apply:
         args.output.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         args.output.write_text(template_id + "\n")

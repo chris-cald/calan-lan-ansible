@@ -216,6 +216,13 @@ case "$cmd" in
     exec "$QM" template "$1"
     ;;
 
+  qm-verify-talos-template)
+    QM="$(first_executable /usr/sbin/qm /usr/bin/qm)" || die "qm not found"
+    [[ "$#" -eq 1 && "$1" =~ ^[1-9][0-9]*$ ]] || die "qm-verify-talos-template requires one VM ID"
+    config=$("$QM" config "$1")
+    [[ "$config" == *"template: 1"* && "$config" == *"scsi0:"* ]] || die "Talos template verification failed"
+    ;;
+
   lspci)
     LSPCI="$(first_executable /usr/bin/lspci /usr/sbin/lspci)" || die "lspci not found"
     args=("$@")

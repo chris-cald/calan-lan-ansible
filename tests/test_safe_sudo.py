@@ -35,6 +35,7 @@ def test_talos_template_qm_capabilities_are_fixed_and_narrow() -> None:
     assert "qm-install-talos-iso)" in dispatcher
     assert "qm-set-talos-installer)" in dispatcher
     assert "qm-template)" in dispatcher
+    assert "qm-verify-talos-template)" in dispatcher
     assert "qm-create-talos-template requires VM ID and name" in dispatcher
     assert 'exec "$QM" create "$vmid" --name "$name"' in dispatcher
     template = read("talos/vgpu-extension/template.py")
