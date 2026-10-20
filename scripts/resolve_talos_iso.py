@@ -57,7 +57,8 @@ def main() -> int:
         raise ValueError("use either --file or --version, not both")
 
     def fetch(url: str) -> bytes:
-        with urllib.request.urlopen(url, timeout=60) as response:  # noqa: S310
+        request = urllib.request.Request(url, headers={"User-Agent": "calan-talos-iso-resolver/1"})
+        with urllib.request.urlopen(request, timeout=60) as response:  # noqa: S310
             return response.read()
 
     result = resolve(args.output, args.file, args.version, fetch)
