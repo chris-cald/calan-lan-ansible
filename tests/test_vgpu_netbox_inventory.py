@@ -16,9 +16,11 @@ SCRIPT = ROOT / "vgpu-e2e-runbook.sh"
 
 class _NetBoxHandler(BaseHTTPRequestHandler):
     authorization: str | None = None
+    user_agent: str | None = None
 
     def do_GET(self) -> None:  # noqa: N802
         type(self).authorization = self.headers.get("Authorization")
+        type(self).user_agent = self.headers.get("User-Agent")
         if self.path.startswith("/api/dcim/devices/"):
             body = {
                 "count": 1,
@@ -138,6 +140,7 @@ class VgpuNetBoxInventoryTests(unittest.TestCase):
 
                 self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
                 self.assertEqual(_NetBoxHandler.authorization, f"Bearer {token}")
+                self.assertEqual(_NetBoxHandler.user_agent, "calan-netbox-vgpu-inventory/1")
         finally:
             server.shutdown()
             thread.join()

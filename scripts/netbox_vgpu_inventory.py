@@ -34,7 +34,11 @@ def main() -> int:
     scheme = "Bearer" if token.startswith("nbt_") else "Token"
     request = urllib.request.Request(
         urllib.parse.urljoin(base_url, "api/dcim/devices/") + "?" + query,
-        headers={"Accept": "application/json", "Authorization": f"{scheme} {token}"},
+        headers={
+            "Accept": "application/json",
+            "Authorization": f"{scheme} {token}",
+            "User-Agent": "calan-netbox-vgpu-inventory/1",
+        },
     )
     with urllib.request.urlopen(request, timeout=10) as response:  # noqa: S310
         payload = json.load(response)
