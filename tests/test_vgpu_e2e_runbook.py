@@ -53,6 +53,9 @@ class VgpuE2ERunbookTests(unittest.TestCase):
         self.assertIn("KUBERNETES_CHECKPOINT_REACHED", content)
         self.assertIn("journalctl -u nvidia-vgpud -u nvidia-vgpu-mgr -b --no-pager -n 100", content)
         self.assertIn("netbox.netbox.nb_inventory", content)
+        self.assertIn("verify_proxmox_api_node", content)
+        self.assertIn("nonsensitive(var.proxmox_endpoint)", content)
+        self.assertIn("/nodes/$PROXMOX_VGPU_NODE/status", content)
         self.assertIn("NetBox resolution failed (%s); using protected local inventory", content)
         self.assertIn('-var="vgpu_test_node_name=$PROXMOX_VGPU_NODE"', content)
         self.assertNotIn("sudo -n journalctl", content)
@@ -120,7 +123,8 @@ class VgpuE2ERunbookTests(unittest.TestCase):
             state = temp / "state"
             state.mkdir()
             for name in ("ansible-playbook", "tofu", "talosctl", "podman"):
-                self._fake(fake_bin / name, '#!/usr/bin/env bash\nprintf "%s %s %s\\n" "$(basename "$0")" "${ANSIBLE_INJECT_FACTS_AS_VARS:-}" "$*" >> "$VGPU_FAKE_LOG"\nif [[ "$(basename "$0")" == ansible-playbook && "${VGPU_FAKE_FAIL_HOST:-0}" == 1 && "$*" == *proxmox_vgpu_host_apply=true* ]]; then exit 42; fi\n')
+                self._fake(fake_bin / name, '#!/usr/bin/env bash\nprintf "%s %s %s\\n" "$(basename "$0")" "${ANSIBLE_INJECT_FACTS_AS_VARS:-}" "$*" >> "$VGPU_FAKE_LOG"\nif [[ "$(basename "$0")" == tofu && "$*" == *console* ]]; then read -r query; [[ "$query" == *api_token* ]] && echo token || echo https://pve.example/api2/json; fi\nif [[ "$(basename "$0")" == ansible-playbook && "${VGPU_FAKE_FAIL_HOST:-0}" == 1 && "$*" == *proxmox_vgpu_host_apply=true* ]]; then exit 42; fi\n')
+            self._fake(fake_bin / "curl", '#!/usr/bin/env bash\nprintf "curl %s\\n" "$*" >> "$VGPU_FAKE_LOG"\necho 200\n')
             self._fake(
                 fake_bin / "ansible",
                 '#!/usr/bin/env bash\nprintf "ansible %s\\n" "$*" >> "$VGPU_FAKE_LOG"\n'

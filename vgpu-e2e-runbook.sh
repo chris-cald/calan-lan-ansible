@@ -171,6 +171,15 @@ netbox_failure_reason() {
   fi
 }
 
+verify_proxmox_api_node() {
+  local endpoint token status
+  endpoint=$(printf 'nonsensitive(var.proxmox_endpoint)\n' | tofu -chdir="$REPO/tofu/vgpu-test" console -var-file="$VGPU_TFVARS" | tr -d '"')
+  token=$(printf 'nonsensitive(var.proxmox_api_token)\n' | tofu -chdir="$REPO/tofu/vgpu-test" console -var-file="$VGPU_TFVARS" | tr -d '"')
+  [[ "$endpoint" =~ ^https:// ]] || fail "proxmox_endpoint must be HTTPS."
+  status=$(curl --fail --silent --show-error --output /dev/null --write-out '%{http_code}' -H "Authorization: PVEAPIToken=$token" "$endpoint/nodes/$PROXMOX_VGPU_NODE/status")
+  [[ "$status" == 200 ]] || fail "Proxmox API endpoint cannot see NetBox-selected node $PROXMOX_VGPU_NODE."
+}
+
 resolve_proxmox_target() {
   local fallback_inventory=$PROXMOX_VGPU_INVENTORY resolved_node resolver_output reason
 
@@ -180,10 +189,13 @@ resolve_proxmox_target() {
       cat > "$NETBOX_VGPU_INVENTORY" <<EOF
 plugin: netbox.netbox.nb_inventory
 validate_certs: true
-query_filters:
+virtual_machines: false
+device_query_filters:
   - name: "$NETBOX_PROXMOX_DEVICE"
   - status: active
 group_by: []
+groups:
+  proxmox_vgpu: true
 EOF
       if resolver_output=$(NETBOX_API="$NETBOX_URL" NETBOX_TOKEN="$NETBOX_TOKEN" ansible-inventory \
         -i "$NETBOX_VGPU_INVENTORY" --list 2>&1); then
@@ -793,6 +805,8 @@ collect_post_host_input_files
 require_file PROXMOX_VGPU_MDEV_VARS 'Protected vGPU mdev variables path'
 require_file VGPU_COMPAT_MANIFEST 'Protected compatibility manifest path'
 require_file VGPU_TFVARS 'Protected OpenTofu vGPU variables path'
+run tofu -chdir="$REPO/tofu/vgpu-test" init -backend=false -input=false
+verify_proxmox_api_node
 
 header "offline compatibility validation"
 run python3 tests/validate_vgpu_compatibility_manifest.py "$VGPU_COMPAT_MANIFEST"
