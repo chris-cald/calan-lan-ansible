@@ -72,6 +72,8 @@ PROXMOX_VGPU_UNLOCK_VARS=${PROXMOX_VGPU_UNLOCK_VARS:-$VGPU_PRIVATE_DIR/ansible/v
 PROXMOX_VGPU_MDEV_VARS=${PROXMOX_VGPU_MDEV_VARS:-$VGPU_PRIVATE_DIR/ansible/vgpu-mdev.yml}
 VGPU_TFVARS=${VGPU_TFVARS:-$VGPU_PRIVATE_DIR/tofu/vgpu-test.tfvars}
 TALOS_INSTALLER_ISO=${TALOS_INSTALLER_ISO:-$VGPU_PRIVATE_DIR/talos/installer.iso}
+TALOS_ISO_FILE=${TALOS_ISO_FILE:-}
+TALOS_ISO_VERSION=${TALOS_ISO_VERSION:-}
 TALOS_TEMPLATE_ID_FILE=${TALOS_TEMPLATE_ID_FILE:-$VGPU_PRIVATE_DIR/talos/template-vm-id}
 TALOS_TEMPLATE_STORAGE=${TALOS_TEMPLATE_STORAGE:-local-lvm}
 METALLB_POOL_CIDR=${METALLB_POOL_CIDR:-}
@@ -96,7 +98,7 @@ TALOSCONFIG=${TALOSCONFIG:-}
 
 export REPO VGPU_PRIVATE_DIR TF_DATA_DIR VGPU_TOFU_STATE VGPU_TOFU_PLAN VGPU_RUN_DIRECTORY VGPU_RCA_DIRECTORY
 export VGPU_COMPAT_MANIFEST VGPU_BUILD_RECORD PROXMOX_VGPU_INVENTORY PROXMOX_VGPU_HOST_VARS
-export TALOS_INSTALLER_ISO TALOS_TEMPLATE_ID_FILE TALOS_TEMPLATE_STORAGE METALLB_POOL_CIDR PLEX_CLAIM_FILE
+export TALOS_INSTALLER_ISO TALOS_ISO_FILE TALOS_ISO_VERSION TALOS_TEMPLATE_ID_FILE TALOS_TEMPLATE_STORAGE METALLB_POOL_CIDR PLEX_CLAIM_FILE
 export PROXMOX_VGPU_UNLOCK_VARS PROXMOX_VGPU_MDEV_VARS VGPU_TFVARS PROXMOX_SSH_TARGET PROXMOX_VGPU_NODE
 export NETBOX_URL NETBOX_PROXMOX_DEVICE NETBOX_VGPU_INVENTORY
 export FLUX_GIT_URL FLUX_GIT_BRANCH FLUX_GIT_PRIVATE_KEY_FILE FLUX_NAMESPACE FLUX_SOURCE_NAME
@@ -786,15 +788,25 @@ require_file VGPU_TFVARS 'Protected OpenTofu vGPU variables path'
 
 header "offline compatibility validation"
 run python3 tests/validate_vgpu_compatibility_manifest.py "$VGPU_COMPAT_MANIFEST"
-run python3 talos/vgpu-extension/build.py --dry-run --installer-iso "$TALOS_INSTALLER_ISO" "$VGPU_COMPAT_MANIFEST"
+run python3 talos/vgpu-extension/build.py --dry-run "$VGPU_COMPAT_MANIFEST"
 
 header "build immutable Talos vGPU artifacts"
 confirm_mutation 'Build and push the protected Talos kernel, extension, and installer?'
-run python3 talos/vgpu-extension/build.py --installer-iso "$TALOS_INSTALLER_ISO" "$VGPU_COMPAT_MANIFEST"
+run python3 talos/vgpu-extension/build.py "$VGPU_COMPAT_MANIFEST"
 record_layer immutable-talos-build talos-vgpu-build protected-artifact-cleanup clean-template
 
+header "resolve Talos QEMU-agent boot ISO"
+talos_iso_args=(--output "$TALOS_INSTALLER_ISO")
+if [[ -n "$TALOS_ISO_FILE" ]]; then
+  require_file TALOS_ISO_FILE 'Alternate Talos ISO file'
+  talos_iso_args+=(--file "$TALOS_ISO_FILE")
+elif [[ -n "$TALOS_ISO_VERSION" ]]; then
+  talos_iso_args+=(--version "$TALOS_ISO_VERSION")
+fi
+run python3 scripts/resolve_talos_iso.py "${talos_iso_args[@]}"
+
 header "build clean Talos installer template"
-require_file TALOS_INSTALLER_ISO 'Generated Talos installer ISO'
+require_file TALOS_INSTALLER_ISO 'Resolved Talos installer ISO'
 confirm_mutation 'Create the clean installer-only Talos template?'
 run python3 talos/vgpu-extension/template.py \
   --ssh-target "$PROXMOX_SSH_TARGET" \

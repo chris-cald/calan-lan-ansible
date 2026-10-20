@@ -143,7 +143,7 @@ class VgpuE2ERunbookTests(unittest.TestCase):
             self._fake(
                 fake_bin / "python3",
                 "#!/usr/bin/env bash\nprintf 'python3 %s\\n' \"$*\" >> \"$VGPU_FAKE_LOG\"\n"
-                "if [[ \"$*\" == *build.py* && \"$*\" != *--dry-run* ]]; then mkdir -p \"$(dirname \"$TALOS_INSTALLER_ISO\")\"; : >\"$TALOS_INSTALLER_ISO\"; fi\n"
+                "if [[ \"$*\" == *resolve_talos_iso.py* ]]; then mkdir -p \"$(dirname \"$TALOS_INSTALLER_ISO\")\"; : >\"$TALOS_INSTALLER_ISO\"; fi\n"
                 "if [[ \"$*\" == *template.py* ]]; then mkdir -p \"$(dirname \"$TALOS_TEMPLATE_ID_FILE\")\"; echo 8000 >\"$TALOS_TEMPLATE_ID_FILE\"; fi\n"
                 "if [[ \"$*\" == *provision.py* && \"$*\" == *--apply* && \"$*\" != *--verify-maintenance-api* && \"$*\" != *--verify-installed-disk-boot* ]]; then\n"
                 "  mkdir -p \"$VGPU_RUN_DIRECTORY\"\n"
