@@ -1,0 +1,9 @@
+---
+plugin: netbox.netbox.nb_inventory
+api_endpoint: "{{ lookup('env', 'NETBOX_API') }}"
+token: "{{ lookup('env', 'NETBOX_TOKEN') }}"
+validate_certs: true
+query_filters:
+  - name: "{{ lookup('env', 'NETBOX_PROXMOX_DEVICE') }}"
+  - status: active
+group_by: []

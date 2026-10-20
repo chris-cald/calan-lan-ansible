@@ -13,14 +13,16 @@ def read(path: str) -> str:
 
 def test_rebuild_is_serial_and_keeps_netbox_inventory_protected() -> None:
     assert "serial: 1" in read("playbooks/proxmox-vgpu.yml")
-    inventory = read("scripts/netbox_vgpu_inventory.py")
-    assert "is_relative_to(ROOT)" in inventory
+    inventory = read("inventories/netbox-proxmox.yml")
+    assert "netbox.netbox.nb_inventory" in inventory
+    assert "NETBOX_API" in inventory
+    assert "NETBOX_TOKEN" in inventory
+    assert "netbox.netbox" in read("collections/requirements.yml")
 
 
 def test_validation_matrix_runs_the_vgpu_and_talos_contracts() -> None:
     matrix = read("tests/run_validation_matrix.sh")
     for test in (
-        "test_vgpu_netbox_inventory.py",
         "test_vgpu_e2e_runbook.py",
         "test_vgpu_talos_lifecycle.py",
         "test_talos_foundation.py",

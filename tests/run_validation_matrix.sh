@@ -17,7 +17,6 @@ python3 tests/test_proxmox_vgpu_unlock_podman.py
 python3 tests/test_proxmox_no_nag.py
 python3 tests/test_safe_sudo.py
 python3 tests/test_vgpu_e2e_stack.py
-python3 tests/test_vgpu_netbox_inventory.py
 python3 tests/test_vgpu_e2e_runbook.py
 python3 tests/test_vgpu_talos_lifecycle.py
 python3 tests/test_talos_foundation.py

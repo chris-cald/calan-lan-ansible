@@ -176,10 +176,9 @@ resolve_proxmox_target() {
 
   if [[ -n "$NETBOX_URL$NETBOX_TOKEN$NETBOX_PROXMOX_DEVICE" ]]; then
     if [[ -n "$NETBOX_URL" && -n "$NETBOX_TOKEN" && -n "$NETBOX_PROXMOX_DEVICE" ]]; then
-      if resolver_output=$(NETBOX_TOKEN="$NETBOX_TOKEN" python3 "$REPO/scripts/netbox_vgpu_inventory.py" \
-        --url "$NETBOX_URL" --device "$NETBOX_PROXMOX_DEVICE" \
-        --output "$NETBOX_VGPU_INVENTORY" 2>&1); then
-        resolved_node=$resolver_output
+      if resolver_output=$(NETBOX_API="$NETBOX_URL" NETBOX_TOKEN="$NETBOX_TOKEN" ansible-inventory \
+        -i "$REPO/inventories/netbox-proxmox.yml" --host "$NETBOX_PROXMOX_DEVICE" 2>&1); then
+        resolved_node=$NETBOX_PROXMOX_DEVICE
         [[ "$resolved_node" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ ]] || fail "NetBox returned an unsafe Proxmox device name."
         PROXMOX_VGPU_INVENTORY=$NETBOX_VGPU_INVENTORY
         PROXMOX_VGPU_NODE=$resolved_node
