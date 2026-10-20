@@ -52,7 +52,7 @@ class VgpuE2ERunbookTests(unittest.TestCase):
         self.assertIn('get kustomizations.kustomize.toolkit.fluxcd.io', content)
         self.assertIn("KUBERNETES_CHECKPOINT_REACHED", content)
         self.assertIn("journalctl -u nvidia-vgpud -u nvidia-vgpu-mgr -b --no-pager -n 100", content)
-        self.assertIn("inventories/netbox-proxmox.yml", content)
+        self.assertIn("netbox.netbox.nb_inventory", content)
         self.assertIn("NetBox resolution failed (%s); using protected local inventory", content)
         self.assertIn('-var="vgpu_test_node_name=$PROXMOX_VGPU_NODE"', content)
         self.assertNotIn("sudo -n journalctl", content)

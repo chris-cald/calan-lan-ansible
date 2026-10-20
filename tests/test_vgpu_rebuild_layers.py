@@ -13,10 +13,9 @@ def read(path: str) -> str:
 
 def test_rebuild_is_serial_and_keeps_netbox_inventory_protected() -> None:
     assert "serial: 1" in read("playbooks/proxmox-vgpu.yml")
-    inventory = read("inventories/netbox-proxmox.yml")
-    assert "netbox.netbox.nb_inventory" in inventory
-    assert "NETBOX_API" in inventory
-    assert "NETBOX_TOKEN" in inventory
+    runbook = read("vgpu-e2e-runbook.sh")
+    assert "netbox.netbox.nb_inventory" in runbook
+    assert "ansible-inventory" in runbook
     assert "netbox.netbox" in read("collections/requirements.yml")
 
 

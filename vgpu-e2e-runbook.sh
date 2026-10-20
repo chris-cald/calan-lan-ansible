@@ -83,7 +83,7 @@ PROXMOX_VGPU_NODE=${PROXMOX_VGPU_NODE:-}
 NETBOX_URL=${NETBOX_URL:-}
 NETBOX_TOKEN=${NETBOX_TOKEN:-}
 NETBOX_PROXMOX_DEVICE=${NETBOX_PROXMOX_DEVICE:-}
-NETBOX_VGPU_INVENTORY=${NETBOX_VGPU_INVENTORY:-$VGPU_PRIVATE_DIR/inventory/netbox-proxmox-vgpu.ini}
+NETBOX_VGPU_INVENTORY=${NETBOX_VGPU_INVENTORY:-$VGPU_PRIVATE_DIR/inventory/netbox-proxmox-vgpu.yml}
 FLUX_GIT_URL=${FLUX_GIT_URL:-}
 FLUX_GIT_BRANCH=${FLUX_GIT_BRANCH:-main}
 FLUX_GIT_PRIVATE_KEY_FILE=${FLUX_GIT_PRIVATE_KEY_FILE:-}
@@ -176,8 +176,17 @@ resolve_proxmox_target() {
 
   if [[ -n "$NETBOX_URL$NETBOX_TOKEN$NETBOX_PROXMOX_DEVICE" ]]; then
     if [[ -n "$NETBOX_URL" && -n "$NETBOX_TOKEN" && -n "$NETBOX_PROXMOX_DEVICE" ]]; then
+      mkdir -p "$(dirname -- "$NETBOX_VGPU_INVENTORY")"
+      cat > "$NETBOX_VGPU_INVENTORY" <<EOF
+plugin: netbox.netbox.nb_inventory
+validate_certs: true
+query_filters:
+  - name: "$NETBOX_PROXMOX_DEVICE"
+  - status: active
+group_by: []
+EOF
       if resolver_output=$(NETBOX_API="$NETBOX_URL" NETBOX_TOKEN="$NETBOX_TOKEN" ansible-inventory \
-        -i "$REPO/inventories/netbox-proxmox.yml" --host "$NETBOX_PROXMOX_DEVICE" 2>&1); then
+        -i "$NETBOX_VGPU_INVENTORY" --list 2>&1); then
         resolved_node=$NETBOX_PROXMOX_DEVICE
         [[ "$resolved_node" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ ]] || fail "NetBox returned an unsafe Proxmox device name."
         PROXMOX_VGPU_INVENTORY=$NETBOX_VGPU_INVENTORY
