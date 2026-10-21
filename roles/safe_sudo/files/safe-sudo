@@ -201,6 +201,15 @@ case "$cmd" in
     exec "$QM" set "$vmid" --scsi0 "$storage:32"
     ;;
 
+  qm-set-talos-efi)
+    QM="$(first_executable /usr/sbin/qm /usr/bin/qm)" || die "qm not found"
+    [[ "$#" -eq 2 ]] || die "qm-set-talos-efi requires VM ID and storage"
+    vmid="$1"
+    storage="$2"
+    [[ "$vmid" =~ ^[1-9][0-9]*$ && "$storage" =~ ^[A-Za-z0-9._-]+$ ]] || die "invalid Talos EFI arguments"
+    exec "$QM" set "$vmid" --efidisk0 "$storage:0,efitype=4m,pre-enrolled-keys=0"
+    ;;
+
   qm-install-talos-iso)
     INSTALL="$(first_executable /usr/bin/install /bin/install)" || die "install not found"
     [[ "$#" -eq 2 ]] || die "qm-install-talos-iso requires temporary path and ISO name"
@@ -232,7 +241,7 @@ case "$cmd" in
     QM="$(first_executable /usr/sbin/qm /usr/bin/qm)" || die "qm not found"
     [[ "$#" -eq 1 && "$1" =~ ^[1-9][0-9]*$ ]] || die "qm-verify-talos-template requires one VM ID"
     config=$("$QM" config "$1")
-    [[ "$config" == *"template: 1"* && "$config" == *"scsi0:"* ]] || die "Talos template verification failed"
+    [[ "$config" == *"template: 1"* && "$config" == *"scsi0:"* && "$config" == *"efidisk0:"* ]] || die "Talos template verification failed"
     ;;
 
   lspci)

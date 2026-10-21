@@ -74,6 +74,7 @@ def main() -> int:
     remote(args.ssh_target, ["qm-install-talos-iso", remote_iso, iso_name], args.apply)
     remote(args.ssh_target, ["qm-create-talos-template", template_id, args.name], args.apply)
     remote(args.ssh_target, ["qm-set-talos-disk", template_id, args.disk_storage], args.apply)
+    remote(args.ssh_target, ["qm-set-talos-efi", template_id, args.disk_storage], args.apply)
     remote(args.ssh_target, ["qm-set-talos-installer", template_id, iso_name], args.apply)
     remote(args.ssh_target, ["qm-template", template_id], args.apply)
     remote(args.ssh_target, ["qm-verify-talos-template", template_id], args.apply)
