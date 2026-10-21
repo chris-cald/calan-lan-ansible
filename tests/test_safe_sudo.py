@@ -38,6 +38,10 @@ def test_talos_template_qm_capabilities_are_fixed_and_narrow() -> None:
     assert "qm-verify-talos-template)" in dispatcher
     assert "qm-create-talos-template requires VM ID and name" in dispatcher
     assert 'exec "$QM" create "$vmid" --name "$name"' in dispatcher
+    assert "qm-get-config)" in dispatcher
+    assert 'exec "$QM" config "$1"' in dispatcher
+    assert "ip-neigh-show)" in dispatcher
+    assert 'exec "$IP" neigh show' in dispatcher
     template = read("talos/vgpu-extension/template.py")
     assert '"pvesh-get", "/cluster/nextid"' in template
     assert '"qm-nextid"' not in template

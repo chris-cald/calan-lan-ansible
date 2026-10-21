@@ -25,7 +25,7 @@ narrow: `safe-sudo pvesh-get` accepts exactly one of `/version`, `/nodes`,
 For the guarded Talos template lifecycle it additionally exposes fixed
 `qm-*` capabilities: allocate an ID, upload one `/tmp/talos-installer-<id>.iso`,
 create the fixed Q35/OVMF VM, add its fixed 32G disk and installer CD-ROM, and
-template it. It never permits arbitrary `qm` arguments.
+template it. It never permits arbitrary `qm` arguments. For Talos bootstrap DHCP discovery it also exposes only `qm-get-config <numeric-id>` and argument-free `ip-neigh-show`; the controller matches the returned neighbor table to that VM's MAC address locally.
 
 The generic `sudo` role remains unchanged; use it for its existing behavior,
 not as a substitute for this dispatcher.

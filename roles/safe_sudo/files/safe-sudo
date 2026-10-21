@@ -170,6 +170,18 @@ case "$cmd" in
     exec "$PVESH" get "$endpoint"
     ;;
 
+  qm-get-config)
+    QM="$(first_executable /usr/sbin/qm /usr/bin/qm)" || die "qm not found"
+    [[ "$#" -eq 1 && "$1" =~ ^[1-9][0-9]*$ ]] || die "qm-get-config requires one VM ID"
+    exec "$QM" config "$1"
+    ;;
+
+  ip-neigh-show)
+    IP="$(first_executable /usr/sbin/ip /usr/bin/ip /bin/ip)" || die "ip not found"
+    [[ "$#" -eq 0 ]] || die "ip-neigh-show accepts no arguments"
+    exec "$IP" neigh show
+    ;;
+
   qm-create-talos-template)
     QM="$(first_executable /usr/sbin/qm /usr/bin/qm)" || die "qm not found"
     [[ "$#" -eq 2 ]] || die "qm-create-talos-template requires VM ID and name"

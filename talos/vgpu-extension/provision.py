@@ -16,6 +16,7 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
 CONFIRMATION = "apply-disposable-vgpu-talos"
+SAFE_SUDO = "/usr/local/sbin/safe-sudo"
 DIGEST_REF = re.compile(r"^.+@sha256:[0-9a-fA-F]{64}$")
 # ponytail: assumes Talos's default pod CIDR; make this protected input for custom CNI ranges.
 TALOS_DEFAULT_POD_CIDR = ipaddress.ip_network("10.244.0.0/16")
@@ -132,13 +133,13 @@ def discover_neighbor_address(ssh_target: str, vm_id: str, apply: bool) -> str:
         raise ValueError("Proxmox SSH target is invalid")
     if not re.fullmatch(r"[1-9][0-9]*", vm_id):
         raise ValueError("Proxmox VM ID is invalid")
-    config = run(["ssh", ssh_target, "/usr/sbin/qm", "config", vm_id], apply, capture=True)
+    config = run(["ssh", ssh_target, "sudo", "-n", SAFE_SUDO, "qm-get-config", vm_id], apply, capture=True)
     if not apply:
         return "<discovered-from-neighbor-table>"
     mac = re.search(r"^net0:.*?([0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){5})", config, re.MULTILINE)
     if not mac:
         raise ValueError("Proxmox VM net0 MAC address is absent")
-    neighbors = run(["ssh", ssh_target, "/usr/sbin/ip", "neigh", "show"], True, capture=True)
+    neighbors = run(["ssh", ssh_target, "sudo", "-n", SAFE_SUDO, "ip-neigh-show"], True, capture=True)
     return select_neighbor_address(neighbors, mac.group(1))
 
 
