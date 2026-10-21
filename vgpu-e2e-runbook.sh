@@ -188,7 +188,7 @@ select_proxmox_target() {
   inventory_json=$1
   while IFS= read -r candidate; do
     result=$(env ANSIBLE_INJECT_FACTS_AS_VARS=False ansible -i "$PROXMOX_VGPU_INVENTORY" "$candidate" -m ansible.builtin.command -a 'lspci -Dnns' -o 2>/dev/null) || continue
-    [[ "$result" == *'[10de:'* ]] || continue
+    [[ "$result" == *'10de:'* ]] || continue
     PROXMOX_VGPU_NODE=$candidate
     PROXMOX_SSH_TARGET=$(jq -r --arg host "$candidate" '._meta.hostvars[$host].ansible_host // $host' <<<"$inventory_json")
     [[ "$PROXMOX_SSH_TARGET" =~ ^[A-Za-z0-9][A-Za-z0-9.:-]*$ ]] || fail "NetBox returned unsafe Proxmox connection data."
