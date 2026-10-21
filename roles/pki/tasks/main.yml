@@ -7,7 +7,8 @@
       - pki_ca_cert_path is match('^/')
       - pki_ca_key_path is match('^/')
       - pki_common_name is match('^[A-Za-z0-9][A-Za-z0-9.-]*$')
-      - pki_san_dns == pki_common_name
+      - pki_san_dns is match('^[A-Za-z0-9][A-Za-z0-9.-]*(,[A-Za-z0-9][A-Za-z0-9.-]*)*$')
+      - pki_common_name in pki_san_dns.split(',')
       - pki_target_key_path is match('^/')
       - pki_target_cert_path is match('^/')
       - pki_service_name is match('^[A-Za-z0-9_.@-]+$')
@@ -73,7 +74,7 @@
       basicConstraints=critical,CA:FALSE
       keyUsage=critical,digitalSignature,keyEncipherment
       extendedKeyUsage=serverAuth
-      subjectAltName=DNS:{{ pki_san_dns }}
+      subjectAltName=DNS:{{ pki_san_dns | replace(',', ',DNS:') }}
   delegate_to: localhost
   become: false
   no_log: true
