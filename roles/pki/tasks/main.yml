@@ -151,23 +151,24 @@
   become: false
   no_log: true
 
-- name: Install issued certificate
+- name: Stage issued certificate on target
   ansible.builtin.copy:
     src: "{{ pki_controller_workspace.path }}/fullchain.pem"
-    dest: "{{ pki_target_cert_path }}"
-    owner: root
-    group: root
-    mode: "0644"
-  no_log: true
-
-- name: Install target-local private key
-  ansible.builtin.copy:
-    src: "{{ pki_target_workspace.path }}/key.pem"
-    dest: "{{ pki_target_key_path }}"
-    remote_src: true
+    dest: "{{ pki_target_workspace.path }}/fullchain.pem"
     owner: root
     group: root
     mode: "0600"
+  no_log: true
+
+- name: Install Proxmox certificate through its native interface
+  ansible.builtin.command:
+    argv:
+      - pvenode
+      - cert
+      - set
+      - "{{ pki_target_workspace.path }}/fullchain.pem"
+      - "{{ pki_target_workspace.path }}/key.pem"
+  changed_when: true
   no_log: true
 
 - name: Reload certificate consumer
