@@ -42,6 +42,8 @@ def test_talos_template_qm_capabilities_are_fixed_and_narrow() -> None:
     assert 'exec "$QM" config "$1"' in dispatcher
     assert "ip-neigh-show)" in dispatcher
     assert 'exec "$IP" neigh show' in dispatcher
+    assert "ip-address-show)" in dispatcher
+    assert 'exec "$IP" -j address show dev "$1"' in dispatcher
     template = read("talos/vgpu-extension/template.py")
     assert '"pvesh-get", "/cluster/nextid"' in template
     assert '"qm-nextid"' not in template

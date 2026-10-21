@@ -4,11 +4,13 @@
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import ipaddress
 import json
 import os
 import re
 import shlex
+import socket
 import subprocess
 import sys
 from pathlib import Path
@@ -61,26 +63,35 @@ def select_dhcp_address(address_groups: list[list[str]]) -> str:
     return candidates.pop()
 
 
-def select_neighbor_address(neighbors: str, mac_address: str) -> str:
-    """Return the only usable IPv4 neighbor learned for the VM's MAC address."""
-    if not re.fullmatch(r"[0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){5}", mac_address):
-        raise ValueError("VM MAC address is invalid")
-    candidates: set[str] = set()
-    for line in neighbors.splitlines():
-        fields = line.split()
-        if len(fields) < 5 or fields[1:3] != ["dev", fields[2]] or "lladdr" not in fields:
-            continue
-        try:
-            neighbor_mac = fields[fields.index("lladdr") + 1]
-            address = ipaddress.ip_address(fields[0])
-        except (IndexError, ValueError):
-            continue
-        if neighbor_mac.lower() != mac_address.lower() or address.version != 4:
-            continue
-        if not (address.is_loopback or address.is_link_local or address.is_multicast or address.is_unspecified or address in TALOS_DEFAULT_POD_CIDR):
-            candidates.add(str(address))
+def maintenance_network(addresses: str) -> ipaddress.IPv4Network:
+    """Return the sole private IPv4 subnet small enough for a bounded probe."""
+    candidates: set[ipaddress.IPv4Network] = set()
+    for interface in json.loads(addresses):
+        for address in interface.get("addr_info", []):
+            if address.get("family") != "inet":
+                continue
+            local = ipaddress.ip_address(address["local"])
+            network = ipaddress.ip_network(f"{local}/{address['prefixlen']}", strict=False)
+            if local.is_private and network.num_addresses <= 256:
+                candidates.add(network)
     if len(candidates) != 1:
-        raise ValueError("expected exactly one usable DHCP IPv4 neighbor for the VM MAC address")
+        raise ValueError("expected exactly one private IPv4 subnet of at most 256 addresses")
+    return candidates.pop()
+
+
+def maintenance_address(network: ipaddress.IPv4Network) -> str:
+    """Find the one Talos maintenance API on a bounded local subnet."""
+    def probe(address: ipaddress.IPv4Address) -> str | None:
+        try:
+            with socket.create_connection((str(address), 50000), timeout=0.5):
+                return str(address)
+        except OSError:
+            return None
+
+    with ThreadPoolExecutor(max_workers=32) as executor:
+        candidates = {candidate for candidate in executor.map(probe, network.hosts()) if candidate}
+    if len(candidates) != 1:
+        raise ValueError(f"expected exactly one Talos maintenance API on {network}; found {len(candidates)}")
     return candidates.pop()
 
 
@@ -135,12 +146,16 @@ def discover_neighbor_address(ssh_target: str, vm_id: str, apply: bool) -> str:
         raise ValueError("Proxmox VM ID is invalid")
     config = run(["ssh", ssh_target, "sudo", "-n", SAFE_SUDO, "qm-get-config", vm_id], apply, capture=True)
     if not apply:
-        return "<discovered-from-neighbor-table>"
-    mac = re.search(r"^net0:.*?([0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){5})", config, re.MULTILINE)
-    if not mac:
-        raise ValueError("Proxmox VM net0 MAC address is absent")
-    neighbors = run(["ssh", ssh_target, "sudo", "-n", SAFE_SUDO, "ip-neigh-show"], True, capture=True)
-    return select_neighbor_address(neighbors, mac.group(1))
+        return "<discovered-from-maintenance-api>"
+    bridge = re.search(r"^net0:.*(?:^|,)bridge=([A-Za-z0-9._-]+)", config, re.MULTILINE)
+    if not bridge:
+        raise ValueError("Proxmox VM net0 bridge is absent")
+    addresses = run(
+        ["ssh", ssh_target, "sudo", "-n", SAFE_SUDO, "ip-address-show", bridge.group(1)],
+        True,
+        capture=True,
+    )
+    return maintenance_address(maintenance_network(addresses))
 
 
 def tofu_handoff(tofu_directory: Path, state: Path) -> dict[str, Any]:
