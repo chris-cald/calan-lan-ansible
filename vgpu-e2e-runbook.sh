@@ -183,6 +183,36 @@ prepare_proxmox_endpoint() {
   mv -f "$temporary" "$PROXMOX_ENDPOINT_TFVARS"
 }
 
+write_scoped_proxmox_inventory() {
+  local candidate=$1 inventory_json=$2 directory temporary selected listed
+  [[ "$candidate" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]] || fail "Selected Proxmox inventory host is unsafe."
+  directory="$VGPU_PRIVATE_DIR/inventory"
+  selected="$directory/proxmox-vgpu-selected.ini"
+  mkdir -p "$directory"
+  temporary=$(mktemp "$directory/.proxmox-vgpu-selected.XXXXXX")
+  chmod 600 "$temporary"
+  {
+    printf '[proxmox_vgpu]\n%s' "$candidate"
+    jq -r --arg host "$candidate" '
+      ._meta.hostvars[$host] | to_entries[] |
+      select(.key == "ansible_host" or .key == "ansible_user" or .key == "ansible_port" or .key == "ansible_ssh_private_key_file" or .key == "ansible_ssh_common_args") |
+      select(.value | type == "string" or type == "number") |
+      " \(.key)=\(.value | @sh)"
+    ' <<<"$inventory_json"
+    printf '\n'
+  } > "$temporary"
+  listed=$(ansible-inventory -i "$temporary" --list) || {
+    rm -f "$temporary"
+    fail "Could not validate the selected Proxmox inventory host."
+  }
+  [[ $(jq -r '._meta.hostvars | keys | join("\\n")' <<<"$listed") == "$candidate" ]] || {
+    rm -f "$temporary"
+    fail "expected exactly one selected inventory host"
+  }
+  mv -f "$temporary" "$selected"
+  SCOPED_PROXMOX_VGPU_INVENTORY=$selected
+}
+
 select_proxmox_target() {
   local candidate inventory_json result
   inventory_json=$1
@@ -194,6 +224,8 @@ select_proxmox_target() {
     [[ "$PROXMOX_SSH_TARGET" =~ ^[A-Za-z0-9][A-Za-z0-9.:-]*$ ]] || fail "NetBox returned unsafe Proxmox connection data."
     PROXMOX_VGPU_NODE=$(ssh "$PROXMOX_SSH_TARGET" hostname -s)
     [[ "$PROXMOX_VGPU_NODE" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ ]] || fail "Could not discover the selected Proxmox node name."
+    write_scoped_proxmox_inventory "$candidate" "$inventory_json"
+    PROXMOX_VGPU_INVENTORY=$SCOPED_PROXMOX_VGPU_INVENTORY
     printf 'Selected online NVIDIA-capable Proxmox node from NetBox inventory.\n'
     return
   done < <(jq -r '._meta.hostvars | keys[]' <<<"$inventory_json" | sort)
@@ -239,6 +271,14 @@ EOF
   PROXMOX_VGPU_INVENTORY=$fallback_inventory
   require_value PROXMOX_VGPU_NODE 'Protected Proxmox node name'
   require_value PROXMOX_SSH_TARGET 'Proxmox SSH target or protected SSH alias'
+  resolver_output=$(ansible-inventory -i "$PROXMOX_VGPU_INVENTORY" --list) || fail "Could not read the protected fallback inventory."
+  candidate=$(jq -r --arg node "$PROXMOX_VGPU_NODE" --arg target "$PROXMOX_SSH_TARGET" '
+    [._meta.hostvars | to_entries[] |
+      select(.key == $node or ((.value.ansible_host // .key) == $target)) | .key] |
+    if length == 1 then .[0] else error("fallback inventory does not identify exactly one Proxmox host") end
+  ' <<<"$resolver_output") || fail "fallback inventory does not identify exactly one Proxmox host"
+  write_scoped_proxmox_inventory "$candidate" "$resolver_output"
+  PROXMOX_VGPU_INVENTORY=$SCOPED_PROXMOX_VGPU_INVENTORY
   printf 'Using protected local inventory for %s.\n' "$PROXMOX_VGPU_NODE"
 }
 

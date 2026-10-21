@@ -65,6 +65,13 @@ class VgpuE2ERunbookTests(unittest.TestCase):
         self.assertIn('-var="vgpu_test_node_name=$PROXMOX_VGPU_NODE"', content)
         self.assertNotIn("sudo -n journalctl", content)
 
+    def test_target_selection_scopes_every_mutation_to_one_host(self) -> None:
+        content = SCRIPT.read_text()
+        self.assertIn("write_scoped_proxmox_inventory", content)
+        self.assertIn('PROXMOX_VGPU_INVENTORY=$SCOPED_PROXMOX_VGPU_INVENTORY', content)
+        self.assertIn('expected exactly one selected inventory host', content)
+        self.assertIn('fallback inventory does not identify exactly one Proxmox host', content)
+
     def test_empty_become_arguments_are_safe_with_nounset(self) -> None:
         content = SCRIPT.read_text()
         empty_expansion = '"${ANSIBLE_BECOME_ARGS[@]+"${ANSIBLE_BECOME_ARGS[@]}"}"'
@@ -187,6 +194,7 @@ class VgpuE2ERunbookTests(unittest.TestCase):
             env_file = temp / "runbook.env"
             for name in ("inventory.ini", "mdev.yml", "compat.yml", "build.json", "vgpu.tfvars", "plex.claim"):
                 (temp / name).write_text("stub\n")
+            (temp / "inventory.ini").write_text("stub-pve ansible_host=stub-pve\n")
             (temp / "mdev.yml").write_text("proxmox_vgpu_mdev_type: 'nvidia-230'\n")
             relative_inventory = os.path.relpath(temp / "inventory.ini", ROOT)
             (temp / "host.yml").write_text(
@@ -249,7 +257,8 @@ class VgpuE2ERunbookTests(unittest.TestCase):
             self.assertIn("--become-password-file", commands)
             self.assertIn("ansible.builtin.command -a true", commands)
             self.assertIn("ansible.builtin.ping", commands)
-            self.assertIn(f"-i {temp.resolve() / 'inventory.ini'}", commands)
+            self.assertIn(f"-i {(state / 'inventory' / 'proxmox-vgpu-selected.ini').resolve()}", commands)
+            self.assertNotIn(f"-i {temp.resolve() / 'inventory.ini'}", commands)
             self.assertNotIn("--ask-become-pass", commands)
             self.assertEqual(commands.count("ansible-playbook False"), 1)
             self.assertNotIn("proxmox_vgpu_unlock_apply=true", commands)
@@ -404,6 +413,7 @@ class VgpuE2ERunbookTests(unittest.TestCase):
     def _input_environment(temp: Path) -> Path:
         for name in ("inventory.ini", "unlock.yml", "mdev.yml", "compat.yml", "vgpu.tfvars"):
             (temp / name).write_text("existing\n")
+        (temp / "inventory.ini").write_text("stub-pve ansible_host=stub-pve\n")
         env_file = temp / "runbook.env"
         env_file.write_text(
             f"export REPO={ROOT}\n"

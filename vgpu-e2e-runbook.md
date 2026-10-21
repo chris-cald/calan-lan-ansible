@@ -20,6 +20,8 @@ Keep the protected copy outside Git. It supplies only operator-owned inputs; do 
 
 To avoid repeated become prompts, set `VGPU_E2E_BECOME_PASSWORD_FILE` to an executable outside the checkout that writes only the password. For macOS Keychain, its body can be `exec security find-generic-password -a "$USER" -s calan-ansible-become -w`; the wrapper verifies it with a read-only Ansible command before mutation.
 
+NetBox discovery and the protected fallback both produce a private, one-host inventory before any guarded playbook runs. Discovery fails if it cannot identify exactly one matching host; it never applies the vGPU playbook to every inventory host.
+
 2. Offline gates and immutable Talos build
 
 [Local controller]
