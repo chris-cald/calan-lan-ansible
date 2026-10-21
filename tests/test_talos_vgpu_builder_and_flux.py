@@ -155,6 +155,12 @@ def test_tofu_vgpu_hostpci_uses_provider_schema_names() -> None:
     assert 'mapping = "p400-vgpu"' in main
 
 
+def test_template_reserves_disposable_vm_id_after_template_creation() -> None:
+    template = (ROOT / "talos/vgpu-extension/template.py").read_text()
+    assert '--next-vm-id-output' in template
+    assert 'Proxmox cluster nextid did not reserve a distinct disposable VM ID' in template
+
+
 def test_flux_gpu_fixture_has_a_suspended_opt_in_kustomization() -> None:
     fixture = read("kubernetes/clusters/talos/tests/vgpu-flux.yaml")
     infra = read("kubernetes/clusters/talos/infrastructure.yaml")

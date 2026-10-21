@@ -73,6 +73,11 @@ class VgpuE2ERunbookTests(unittest.TestCase):
         self.assertIn('.proxmox_vgpu.hosts', content)
         self.assertIn('fallback inventory does not identify exactly one Proxmox host', content)
 
+    def test_disposable_vm_id_is_allocated_after_template_creation(self) -> None:
+        content = SCRIPT.read_text()
+        self.assertIn('--next-vm-id-output "$VGPU_TEST_VM_ID_FILE"', content)
+        self.assertIn('-var="vgpu_test_vm_id=$VGPU_TEST_VM_ID"', content)
+
     def test_empty_become_arguments_are_safe_with_nounset(self) -> None:
         content = SCRIPT.read_text()
         empty_expansion = '"${ANSIBLE_BECOME_ARGS[@]+"${ANSIBLE_BECOME_ARGS[@]}"}"'
@@ -162,7 +167,7 @@ class VgpuE2ERunbookTests(unittest.TestCase):
                 fake_bin / "python3",
                 "#!/usr/bin/env bash\nprintf 'python3 %s\\n' \"$*\" >> \"$VGPU_FAKE_LOG\"\n"
                 "if [[ \"$*\" == *resolve_talos_iso.py* ]]; then mkdir -p \"$(dirname \"$TALOS_INSTALLER_ISO\")\"; : >\"$TALOS_INSTALLER_ISO\"; fi\n"
-                "if [[ \"$*\" == *template.py* ]]; then mkdir -p \"$(dirname \"$TALOS_TEMPLATE_ID_FILE\")\"; echo 8000 >\"$TALOS_TEMPLATE_ID_FILE\"; fi\n"
+                "if [[ \"$*\" == *template.py* ]]; then mkdir -p \"$(dirname \"$TALOS_TEMPLATE_ID_FILE\")\"; echo 8000 >\"$TALOS_TEMPLATE_ID_FILE\"; echo 9000 >\"$VGPU_TEST_VM_ID_FILE\"; fi\n"
                 "if [[ \"$*\" == *provision.py* && \"$*\" == *--apply* && \"$*\" != *--verify-maintenance-api* && \"$*\" != *--verify-installed-disk-boot* ]]; then\n"
                 "  mkdir -p \"$VGPU_RUN_DIRECTORY\"\n"
                 "  cat >\"$VGPU_RUN_DIRECTORY/vgpu-e2e.env\" <<'EOF'\n"

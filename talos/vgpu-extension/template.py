@@ -36,6 +36,7 @@ def main() -> int:
     parser.add_argument("--installer-iso", type=Path, required=True)
     parser.add_argument("--disk-storage", default="local-lvm")
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--next-vm-id-output", type=Path)
     parser.add_argument("--name", default="talos-installer-template")
     parser.add_argument("--apply", action="store_true")
     parser.add_argument("--confirmation", default="")
@@ -43,6 +44,8 @@ def main() -> int:
 
     protected_path(args.installer_iso, "installer ISO")
     protected_path(args.output, "template ID output")
+    if args.next_vm_id_output:
+        protected_path(args.next_vm_id_output, "disposable VM ID output")
     if not args.installer_iso.is_file():
         raise ValueError("installer ISO output is absent")
     for name, value in (("disk storage", args.disk_storage), ("name", args.name)):
@@ -78,6 +81,13 @@ def main() -> int:
         args.output.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         args.output.write_text(template_id + "\n")
         args.output.chmod(0o600)
+        if args.next_vm_id_output:
+            next_vm_id = remote(args.ssh_target, ["pvesh-get", "/cluster/nextid"], True, capture=True).strip()
+            if not re.fullmatch(r"[1-9][0-9]*", next_vm_id) or next_vm_id == template_id:
+                raise ValueError("Proxmox cluster nextid did not reserve a distinct disposable VM ID")
+            args.next_vm_id_output.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            args.next_vm_id_output.write_text(next_vm_id + "\n")
+            args.next_vm_id_output.chmod(0o600)
     print("clean installer-only template ready")
     return 0
 
