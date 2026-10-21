@@ -1,0 +1,157 @@
+---
+- name: Require explicit PKI certificate approval
+  ansible.builtin.assert:
+    that:
+      - pki_apply | bool
+      - pki_confirmation == pki_confirmation_value
+      - pki_ca_cert_path is match('^/')
+      - pki_ca_key_path is match('^/')
+      - pki_common_name is match('^[A-Za-z0-9][A-Za-z0-9.-]*$')
+      - pki_san_dns == pki_common_name
+      - pki_target_key_path is match('^/')
+      - pki_target_cert_path is match('^/')
+      - pki_service_name is match('^[A-Za-z0-9_.@-]+$')
+      - pki_validity_days | int > 0
+    fail_msg: Protected PKI issuance requires explicit approval and safe absolute paths.
+
+- name: Create protected target PKI workspace
+  ansible.builtin.tempfile:
+    state: directory
+    prefix: pki-
+  register: pki_target_workspace
+  no_log: true
+
+- name: Generate target-local TLS key and certificate request
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - req
+      - -new
+      - -newkey
+      - rsa:4096
+      - -nodes
+      - -keyout
+      - "{{ pki_target_workspace.path }}/key.pem"
+      - -out
+      - "{{ pki_target_workspace.path }}/request.csr"
+      - -subj
+      - "/CN={{ pki_common_name }}"
+      - -addext
+      - "subjectAltName=DNS:{{ pki_san_dns }}"
+  changed_when: true
+  no_log: true
+
+- name: Read public certificate request
+  ansible.builtin.slurp:
+    src: "{{ pki_target_workspace.path }}/request.csr"
+  register: pki_csr
+  no_log: true
+
+- name: Create controller PKI workspace
+  ansible.builtin.tempfile:
+    state: directory
+    prefix: pki-
+  delegate_to: localhost
+  register: pki_controller_workspace
+  no_log: true
+
+- name: Stage certificate request for protected signing
+  ansible.builtin.copy:
+    content: "{{ pki_csr.content | b64decode }}"
+    dest: "{{ pki_controller_workspace.path }}/request.csr"
+    mode: "0600"
+  delegate_to: localhost
+  no_log: true
+
+- name: Write server certificate extensions
+  ansible.builtin.copy:
+    dest: "{{ pki_controller_workspace.path }}/extensions.cnf"
+    mode: "0600"
+    content: |
+      basicConstraints=critical,CA:FALSE
+      keyUsage=critical,digitalSignature,keyEncipherment
+      extendedKeyUsage=serverAuth
+      subjectAltName=DNS:{{ pki_san_dns }}
+  delegate_to: localhost
+  no_log: true
+
+- name: Issue target TLS certificate from protected CA
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - x509
+      - -req
+      - -in
+      - "{{ pki_controller_workspace.path }}/request.csr"
+      - -CA
+      - "{{ pki_ca_cert_path }}"
+      - -CAkey
+      - "{{ pki_ca_key_path }}"
+      - -CAcreateserial
+      - -out
+      - "{{ pki_controller_workspace.path }}/certificate.pem"
+      - -days
+      - "{{ pki_validity_days | string }}"
+      - -sha256
+      - -extfile
+      - "{{ pki_controller_workspace.path }}/extensions.cnf"
+  delegate_to: localhost
+  changed_when: true
+  no_log: true
+
+- name: Verify issued certificate chain and hostname
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - verify
+      - -CAfile
+      - "{{ pki_ca_cert_path }}"
+      - -verify_hostname
+      - "{{ pki_common_name }}"
+      - "{{ pki_controller_workspace.path }}/certificate.pem"
+  delegate_to: localhost
+  changed_when: false
+  no_log: true
+
+- name: Build target certificate chain
+  ansible.builtin.assemble:
+    src: "{{ pki_controller_workspace.path }}"
+    regexp: "^(certificate\\.pem)$"
+    dest: "{{ pki_controller_workspace.path }}/fullchain.pem"
+    mode: "0600"
+  delegate_to: localhost
+  no_log: true
+
+- name: Install issued certificate
+  ansible.builtin.copy:
+    src: "{{ pki_controller_workspace.path }}/fullchain.pem"
+    dest: "{{ pki_target_cert_path }}"
+    owner: root
+    group: root
+    mode: "0644"
+  no_log: true
+
+- name: Install target-local private key
+  ansible.builtin.copy:
+    src: "{{ pki_target_workspace.path }}/key.pem"
+    dest: "{{ pki_target_key_path }}"
+    remote_src: true
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+
+- name: Reload certificate consumer
+  ansible.builtin.service:
+    name: "{{ pki_service_name }}"
+    state: reloaded
+
+- name: Remove protected PKI workspaces
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - "{{ pki_target_workspace.path }}"
+    - "{{ pki_controller_workspace.path }}"
+  delegate_to: "{{ 'localhost' if item == pki_controller_workspace.path else inventory_hostname }}"
+  no_log: true

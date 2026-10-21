@@ -1,0 +1,12 @@
+---
+pki_apply: false
+pki_confirmation: ""
+pki_confirmation_value: apply-pki-certificate
+pki_ca_cert_path: ""
+pki_ca_key_path: ""
+pki_common_name: ""
+pki_san_dns: ""
+pki_target_key_path: ""
+pki_target_cert_path: ""
+pki_service_name: ""
+pki_validity_days: 365

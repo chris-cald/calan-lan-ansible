@@ -1,0 +1,7 @@
+---
+- name: Issue and install trusted Proxmox API TLS certificate
+  hosts: proxmox_vgpu
+  become: true
+  gather_facts: false
+  roles:
+    - role: pki
