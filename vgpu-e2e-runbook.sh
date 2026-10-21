@@ -206,6 +206,8 @@ resolve_proxmox_target() {
       mkdir -p "$(dirname -- "$NETBOX_VGPU_INVENTORY")"
       cat > "$NETBOX_VGPU_INVENTORY" <<EOF
 plugin: netbox.netbox.nb_inventory
+api_endpoint: "$NETBOX_URL"
+token: "$NETBOX_TOKEN"
 validate_certs: true
 virtual_machines: false
 device_query_filters:
