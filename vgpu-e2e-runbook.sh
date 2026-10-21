@@ -80,6 +80,7 @@ METALLB_POOL_CIDR=${METALLB_POOL_CIDR:-}
 PLEX_CLAIM_FILE=${PLEX_CLAIM_FILE:-}
 PROXMOX_SSH_TARGET=${PROXMOX_SSH_TARGET:-}
 PROXMOX_VGPU_NODE=${PROXMOX_VGPU_NODE:-}
+PROXMOX_ENDPOINT_TFVARS=${PROXMOX_ENDPOINT_TFVARS:-$VGPU_PRIVATE_DIR/tofu/proxmox-endpoint-from-netbox.tfvars}
 NETBOX_URL=${NETBOX_URL:-}
 NETBOX_TOKEN=${NETBOX_TOKEN:-}
 NETBOX_VGPU_INVENTORY=${NETBOX_VGPU_INVENTORY:-$VGPU_PRIVATE_DIR/inventory/netbox-proxmox-vgpu.yml}
@@ -98,7 +99,7 @@ TALOSCONFIG=${TALOSCONFIG:-}
 export REPO VGPU_PRIVATE_DIR TF_DATA_DIR VGPU_TOFU_STATE VGPU_TOFU_PLAN VGPU_RUN_DIRECTORY VGPU_RCA_DIRECTORY
 export VGPU_COMPAT_MANIFEST VGPU_BUILD_RECORD PROXMOX_VGPU_INVENTORY PROXMOX_VGPU_HOST_VARS
 export TALOS_INSTALLER_ISO TALOS_ISO_FILE TALOS_ISO_VERSION TALOS_TEMPLATE_ID_FILE TALOS_TEMPLATE_STORAGE METALLB_POOL_CIDR PLEX_CLAIM_FILE
-export PROXMOX_VGPU_UNLOCK_VARS PROXMOX_VGPU_MDEV_VARS VGPU_TFVARS PROXMOX_SSH_TARGET PROXMOX_VGPU_NODE
+export PROXMOX_VGPU_UNLOCK_VARS PROXMOX_VGPU_MDEV_VARS VGPU_TFVARS PROXMOX_SSH_TARGET PROXMOX_VGPU_NODE PROXMOX_ENDPOINT_TFVARS
 export NETBOX_URL NETBOX_VGPU_INVENTORY
 export FLUX_GIT_URL FLUX_GIT_BRANCH FLUX_GIT_PRIVATE_KEY_FILE FLUX_NAMESPACE FLUX_SOURCE_NAME
 export VGPU_FLUX_KUSTOMIZATION VGPU_NAMESPACE VGPU_NODE_LABEL VGPU_JOIN_MACHINE_CONFIG VGPU_SECRETS
@@ -170,13 +171,15 @@ netbox_failure_reason() {
   fi
 }
 
-verify_proxmox_api_node() {
-  local endpoint token status
-  endpoint=$(printf 'nonsensitive(var.proxmox_endpoint)\n' | tofu -chdir="$REPO/tofu/vgpu-test" console -var-file="$VGPU_TFVARS" | tr -d '"')
-  token=$(printf 'nonsensitive(var.proxmox_api_token)\n' | tofu -chdir="$REPO/tofu/vgpu-test" console -var-file="$VGPU_TFVARS" | tr -d '"')
-  [[ "$endpoint" =~ ^https:// ]] || fail "proxmox_endpoint must be HTTPS."
-  status=$(curl --fail --silent --show-error --output /dev/null --write-out '%{http_code}' -H "Authorization: PVEAPIToken=$token" "$endpoint/nodes/$PROXMOX_VGPU_NODE/status")
-  [[ "$status" == 200 ]] || fail "Proxmox API endpoint cannot see NetBox-selected node $PROXMOX_VGPU_NODE."
+prepare_proxmox_endpoint() {
+  local directory temporary
+  [[ "$PROXMOX_SSH_TARGET" =~ ^[A-Za-z0-9][A-Za-z0-9.:-]*$ ]] || fail "NetBox did not provide a safe Proxmox API host."
+  directory=$(dirname "$PROXMOX_ENDPOINT_TFVARS")
+  mkdir -p "$directory"
+  temporary=$(mktemp "$directory/.proxmox-endpoint.XXXXXX")
+  chmod 600 "$temporary"
+  printf 'proxmox_endpoint = "https://%s:8006/api2/json"\n' "$PROXMOX_SSH_TARGET" > "$temporary"
+  mv -f "$temporary" "$PROXMOX_ENDPOINT_TFVARS"
 }
 
 resolve_proxmox_target() {
@@ -751,6 +754,7 @@ header "controller prerequisites"
 cd "$REPO"
 mkdir -p "$TF_DATA_DIR" "$(dirname "$VGPU_TOFU_STATE")" "$(dirname "$VGPU_TOFU_PLAN")"
 resolve_proxmox_target
+prepare_proxmox_endpoint
 unset NETBOX_TOKEN
 collect_initial_input_files
 if ((COLLECT_INPUTS)); then
@@ -810,7 +814,6 @@ require_file PROXMOX_VGPU_MDEV_VARS 'Protected vGPU mdev variables path'
 require_file VGPU_COMPAT_MANIFEST 'Protected compatibility manifest path'
 require_file VGPU_TFVARS 'Protected OpenTofu vGPU variables path'
 run tofu -chdir="$REPO/tofu/vgpu-test" init -backend=false -input=false
-verify_proxmox_api_node
 
 header "offline compatibility validation"
 run python3 tests/validate_vgpu_compatibility_manifest.py "$VGPU_COMPAT_MANIFEST"
@@ -854,7 +857,7 @@ header "plan disposable vGPU VM"
 printf 'The protected tfvars must set vgpu_test_apply=true and vgpu_test_confirmation=apply-disposable-vgpu-test.\n'
 run tofu -chdir="$REPO/tofu/vgpu-test" init -backend=false -input=false
 run tofu -chdir="$REPO/tofu/vgpu-test" validate
-run tofu -chdir="$REPO/tofu/vgpu-test" plan -input=false -state="$VGPU_TOFU_STATE" -var-file="$VGPU_TFVARS" -var="vgpu_test_node_name=$PROXMOX_VGPU_NODE" -var="vgpu_test_template_vm_id=$TALOS_TEMPLATE_VM_ID" -var="vgpu_mdev_attach=false" -out="$VGPU_TOFU_PLAN"
+run tofu -chdir="$REPO/tofu/vgpu-test" plan -input=false -state="$VGPU_TOFU_STATE" -var-file="$VGPU_TFVARS" -var-file="$PROXMOX_ENDPOINT_TFVARS" -var="vgpu_test_node_name=$PROXMOX_VGPU_NODE" -var="vgpu_test_template_vm_id=$TALOS_TEMPLATE_VM_ID" -var="vgpu_mdev_attach=false" -out="$VGPU_TOFU_PLAN"
 run tofu -chdir="$REPO/tofu/vgpu-test" show "$VGPU_TOFU_PLAN"
 
 header "create disposable vGPU VM"
@@ -912,7 +915,7 @@ run python3 talos/vgpu-extension/provision.py \
 
 header "attach the vGPU profile and cold reboot"
 confirm_mutation 'Attach the selected vGPU profile and cold reboot the validated Talos VM?'
-run tofu -chdir="$REPO/tofu/vgpu-test" plan -input=false -state="$VGPU_TOFU_STATE" -var-file="$VGPU_TFVARS" -var="vgpu_test_node_name=$PROXMOX_VGPU_NODE" -var="vgpu_test_template_vm_id=$TALOS_TEMPLATE_VM_ID" -var="vgpu_mdev_attach=true" -out="$VGPU_TOFU_PLAN"
+run tofu -chdir="$REPO/tofu/vgpu-test" plan -input=false -state="$VGPU_TOFU_STATE" -var-file="$VGPU_TFVARS" -var-file="$PROXMOX_ENDPOINT_TFVARS" -var="vgpu_test_node_name=$PROXMOX_VGPU_NODE" -var="vgpu_test_template_vm_id=$TALOS_TEMPLATE_VM_ID" -var="vgpu_mdev_attach=true" -out="$VGPU_TOFU_PLAN"
 run tofu -chdir="$REPO/tofu/vgpu-test" apply -input=false -state="$VGPU_TOFU_STATE" "$VGPU_TOFU_PLAN"
 run ssh "$PROXMOX_SSH_TARGET" "qm stop '$VGPU_VM_ID'; qm wait '$VGPU_VM_ID'; qm start '$VGPU_VM_ID'"
 run talosctl --talosconfig "$TALOSCONFIG" --endpoints "$TALOS_ENDPOINT" --nodes "$TALOS_NODE" health --wait-timeout=10m
