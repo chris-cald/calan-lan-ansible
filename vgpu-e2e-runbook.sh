@@ -209,11 +209,11 @@ plugin: netbox.netbox.nb_inventory
 validate_certs: true
 virtual_machines: false
 device_query_filters:
-  - role=proxmox_node
-  - platform=proxmox-ve
-  - status=active
+  - role: proxmox_node
+  - platform: proxmox-ve
+  - status: active
 vm_query_filters:
-  - name=__no_vgpu_virtual_machines__
+  - name: __no_vgpu_virtual_machines__
 group_by: []
 groups:
   proxmox_vgpu: true
