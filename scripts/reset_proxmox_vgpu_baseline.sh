@@ -58,7 +58,15 @@ while IFS= read -r uuid; do
   mdevctl undefine "$uuid" || true
 done < <(find /sys/bus/mdev/devices -mindepth 1 -maxdepth 1 -printf '%f\n' 2>/dev/null)
 
-systemctl stop nvidia-vgpud nvidia-vgpu-mgr || true
+systemctl disable --now nvidia-vgpud nvidia-vgpu-mgr || true
+# Remove only locally managed vGPU-unlock units and overrides.
+while IFS= read -r unit_path; do
+  unit=$(basename "$unit_path")
+  systemctl disable --now "$unit" || true
+  rm -f "$unit_path" "/etc/systemd/system/multi-user.target.wants/$unit"
+done < <(find /etc/systemd/system -maxdepth 1 -name 'vgpu-unlock-*.service' -type f -print)
+rm -rf /etc/systemd/system/nvidia-vgpud.service.d /etc/systemd/system/nvidia-vgpu-mgr.service.d
+systemctl daemon-reload
 nvidia-uninstall --silent
 rm -f /var/lib/vz/template/iso/talos-vgpu.iso
 update-initramfs -u -k all

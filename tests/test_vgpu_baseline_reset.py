@@ -21,6 +21,9 @@ class VgpuBaselineResetTests(unittest.TestCase):
             'for vm_id in "$TEST_VM_ID" "$TEMPLATE_VM_ID" ${BUILDER_VM_ID:+"$BUILDER_VM_ID"}',
             "mdevctl stop",
             "mdevctl undefine",
+            "systemctl disable --now nvidia-vgpud nvidia-vgpu-mgr",
+            "vgpu-unlock-*.service",
+            "systemctl daemon-reload",
             "rm -f /var/lib/vz/template/iso/talos-vgpu.iso",
         ):
             self.assertIn(required, script)
