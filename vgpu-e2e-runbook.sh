@@ -182,8 +182,23 @@ prepare_proxmox_endpoint() {
   mv -f "$temporary" "$PROXMOX_ENDPOINT_TFVARS"
 }
 
+select_proxmox_target() {
+  local candidate inventory_json result
+  inventory_json=$1
+  while IFS= read -r candidate; do
+    result=$(env ANSIBLE_INJECT_FACTS_AS_VARS=False ansible -i "$PROXMOX_VGPU_INVENTORY" "$candidate" -m ansible.builtin.command -a 'lspci -Dnns' -o 2>/dev/null) || continue
+    [[ "$result" == *'[10de:'* ]] || continue
+    PROXMOX_VGPU_NODE=$candidate
+    PROXMOX_SSH_TARGET=$(jq -r --arg host "$candidate" '._meta.hostvars[$host].ansible_host // $host' <<<"$inventory_json")
+    [[ "$PROXMOX_SSH_TARGET" =~ ^[A-Za-z0-9][A-Za-z0-9.:-]*$ ]] || fail "NetBox returned unsafe Proxmox connection data."
+    printf 'Selected online NVIDIA-capable Proxmox node from NetBox inventory.\n'
+    return
+  done < <(jq -r '._meta.hostvars | keys[]' <<<"$inventory_json" | sort)
+  fail "No online NetBox Proxmox node has an installed NVIDIA GPU."
+}
+
 resolve_proxmox_target() {
-  local fallback_inventory=$PROXMOX_VGPU_INVENTORY resolved_node resolved_ssh_target resolver_output reason
+  local fallback_inventory=$PROXMOX_VGPU_INVENTORY resolver_output reason
 
   if [[ -n "$NETBOX_URL$NETBOX_TOKEN" ]]; then
     if [[ -n "$NETBOX_URL" && -n "$NETBOX_TOKEN" ]]; then
@@ -193,25 +208,20 @@ plugin: netbox.netbox.nb_inventory
 validate_certs: true
 virtual_machines: false
 device_query_filters:
-  - role: proxmox_node
-  - platform: proxmox-ve
-  - status: active
+  - role=proxmox_node
+  - platform=proxmox-ve
+  - status=active
 vm_query_filters:
-  - id: -1
+  - name=__no_vgpu_virtual_machines__
 group_by: []
 groups:
   proxmox_vgpu: true
 EOF
       if resolver_output=$(NETBOX_API="$NETBOX_URL" NETBOX_TOKEN="$NETBOX_TOKEN" ansible-inventory \
         -i "$NETBOX_VGPU_INVENTORY" --list); then
-        [[ $(jq '._meta.hostvars | length' <<<"$resolver_output") == 1 ]] || fail "NetBox must return exactly one active Proxmox node."
-        resolved_node=$(jq -r '._meta.hostvars | keys[0]' <<<"$resolver_output")
-        resolved_ssh_target=$(jq -r --arg host "$resolved_node" '._meta.hostvars[$host].ansible_host // $host' <<<"$resolver_output")
-        [[ "$resolved_node" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ && "$resolved_ssh_target" =~ ^[A-Za-z0-9][A-Za-z0-9.:-]*$ ]] || fail "NetBox returned unsafe Proxmox connection data."
+        [[ $(jq '._meta.hostvars | length' <<<"$resolver_output") -gt 0 ]] || fail "NetBox returned no active Proxmox nodes."
         PROXMOX_VGPU_INVENTORY=$NETBOX_VGPU_INVENTORY
-        PROXMOX_VGPU_NODE=$resolved_node
-        PROXMOX_SSH_TARGET=$resolved_ssh_target
-        printf 'Using NetBox inventory for %s.\n' "$resolved_node"
+        select_proxmox_target "$resolver_output"
         return
       fi
       reason=$(netbox_failure_reason "$resolver_output")

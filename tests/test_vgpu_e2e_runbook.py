@@ -55,10 +55,12 @@ class VgpuE2ERunbookTests(unittest.TestCase):
         self.assertIn("netbox.netbox.nb_inventory", content)
         self.assertIn("prepare_proxmox_endpoint", content)
         self.assertIn("proxmox-endpoint-from-netbox.tfvars", content)
-        self.assertIn("role: proxmox_node", content)
-        self.assertIn("platform: proxmox-ve", content)
-        self.assertIn("vm_query_filters", content)
+        self.assertIn("- role=proxmox_node", content)
+        self.assertIn("- platform=proxmox-ve", content)
+        self.assertIn("- name=__no_vgpu_virtual_machines__", content)
         self.assertNotIn("curl --fail --silent", content)
+        self.assertIn("select_proxmox_target", content)
+        self.assertIn("lspci -Dnns", content)
         self.assertIn("NetBox resolution failed (%s); using protected local inventory", content)
         self.assertIn('-var="vgpu_test_node_name=$PROXMOX_VGPU_NODE"', content)
         self.assertNotIn("sudo -n journalctl", content)
@@ -132,7 +134,8 @@ class VgpuE2ERunbookTests(unittest.TestCase):
                 fake_bin / "ansible",
                 '#!/usr/bin/env bash\nprintf "ansible %s\\n" "$*" >> "$VGPU_FAKE_LOG"\n'
                 'if [[ "$*" == *"ansible.builtin.ping"* && "${VGPU_FAKE_FAIL_PING:-0}" == 1 ]]; then exit 42; fi\n'
-                'if [[ "$*" == *"dkms status -m nvidia"* ]]; then echo "nvidia/570.148.06, 6.8.0-1-pve, x86_64: installed"; fi\n',
+                'if [[ "$*" == *"dkms status -m nvidia"* ]]; then echo "nvidia/570.148.06, 6.8.0-1-pve, x86_64: installed"; fi\n'
+                'if [[ "$*" == *"lspci -Dnns"* ]]; then echo "0000:01:00.0 VGA compatible controller [0300]: NVIDIA Corporation [10de:1cb3]"; fi\n',
             )
             self._fake(
                 fake_bin / "ssh",
