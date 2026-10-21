@@ -120,7 +120,7 @@
   changed_when: false
   no_log: true
 
-- name: Verify issued certificate hostname
+- name: Read issued certificate extensions
   ansible.builtin.command:
     argv:
       - openssl
@@ -128,11 +128,17 @@
       - -in
       - "{{ pki_controller_workspace.path }}/certificate.pem"
       - -noout
-      - -checkhost
-      - "{{ pki_common_name }}"
+      - -text
   delegate_to: localhost
   become: false
   changed_when: false
+  register: pki_certificate_text
+  no_log: true
+
+- name: Require issued certificate hostname SAN
+  ansible.builtin.assert:
+    that: "'DNS:' ~ pki_common_name in pki_certificate_text.stdout"
+    fail_msg: Issued certificate does not contain the requested DNS SAN.
   no_log: true
 
 - name: Build target certificate chain
