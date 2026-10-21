@@ -930,6 +930,7 @@ run python3 talos/vgpu-extension/provision.py \
   --tofu-state "$VGPU_TOFU_STATE" \
   --run-directory "$VGPU_RUN_DIRECTORY" \
   --build-record "$VGPU_BUILD_RECORD" \
+  --proxmox-ssh-target "$PROXMOX_SSH_TARGET" \
   --apply \
   --verify-maintenance-api
 record_layer clean-installer-template talos-maintenance-api template-reset disposable-talos-install
@@ -938,13 +939,15 @@ header "provision Talos guest"
 run python3 talos/vgpu-extension/provision.py \
   --tofu-state "$VGPU_TOFU_STATE" \
   --run-directory "$VGPU_RUN_DIRECTORY" \
-  --build-record "$VGPU_BUILD_RECORD"
+  --build-record "$VGPU_BUILD_RECORD" \
+  --proxmox-ssh-target "$PROXMOX_SSH_TARGET"
 confirm_mutation 'Apply Talos configuration to the disposable vGPU VM?'
 GUEST_CHECKPOINT_REACHED=1
 provision_args=(python3 talos/vgpu-extension/provision.py
   --tofu-state "$VGPU_TOFU_STATE"
   --run-directory "$VGPU_RUN_DIRECTORY"
   --build-record "$VGPU_BUILD_RECORD"
+  --proxmox-ssh-target "$PROXMOX_SSH_TARGET"
   --apply
   --confirmation apply-disposable-vgpu-talos)
 if [[ -n "$VGPU_JOIN_MACHINE_CONFIG" ]]; then
@@ -969,13 +972,14 @@ run python3 talos/vgpu-extension/provision.py \
   --tofu-state "$VGPU_TOFU_STATE" \
   --run-directory "$VGPU_RUN_DIRECTORY" \
   --build-record "$VGPU_BUILD_RECORD" \
+  --proxmox-ssh-target "$PROXMOX_SSH_TARGET" \
   --talosconfig "$TALOSCONFIG" \
   --apply \
   --verify-installed-disk-boot
 
 header "attach the vGPU profile and cold reboot"
 confirm_mutation 'Attach the selected vGPU profile and cold reboot the validated Talos VM?'
-run tofu -chdir="$REPO/tofu/vgpu-test" plan -input=false -state="$VGPU_TOFU_STATE" -var-file="$VGPU_TFVARS" -var-file="$PROXMOX_ENDPOINT_TFVARS" -var="vgpu_test_node_name=$PROXMOX_VGPU_NODE" -var="vgpu_test_template_vm_id=$TALOS_TEMPLATE_VM_ID" -var="vgpu_mdev_attach=true" -out="$VGPU_TOFU_PLAN"
+run tofu -chdir="$REPO/tofu/vgpu-test" plan -input=false -state="$VGPU_TOFU_STATE" -var-file="$VGPU_TFVARS" -var-file="$PROXMOX_ENDPOINT_TFVARS" -var="vgpu_test_node_name=$PROXMOX_VGPU_NODE" -var="vgpu_test_template_vm_id=$TALOS_TEMPLATE_VM_ID" -var="vgpu_test_vm_id=$VGPU_TEST_VM_ID" -var="vgpu_mdev_attach=true" -out="$VGPU_TOFU_PLAN"
 run tofu -chdir="$REPO/tofu/vgpu-test" apply -input=false -state="$VGPU_TOFU_STATE" "$VGPU_TOFU_PLAN"
 run ssh "$PROXMOX_SSH_TARGET" "qm stop '$VGPU_VM_ID'; qm wait '$VGPU_VM_ID'; qm start '$VGPU_VM_ID'"
 run talosctl --talosconfig "$TALOSCONFIG" --endpoints "$TALOS_ENDPOINT" --nodes "$TALOS_NODE" health --wait-timeout=10m

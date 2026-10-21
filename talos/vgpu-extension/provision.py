@@ -60,6 +60,29 @@ def select_dhcp_address(address_groups: list[list[str]]) -> str:
     return candidates.pop()
 
 
+def select_neighbor_address(neighbors: str, mac_address: str) -> str:
+    """Return the only usable IPv4 neighbor learned for the VM's MAC address."""
+    if not re.fullmatch(r"[0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){5}", mac_address):
+        raise ValueError("VM MAC address is invalid")
+    candidates: set[str] = set()
+    for line in neighbors.splitlines():
+        fields = line.split()
+        if len(fields) < 5 or fields[1:3] != ["dev", fields[2]] or "lladdr" not in fields:
+            continue
+        try:
+            neighbor_mac = fields[fields.index("lladdr") + 1]
+            address = ipaddress.ip_address(fields[0])
+        except (IndexError, ValueError):
+            continue
+        if neighbor_mac.lower() != mac_address.lower() or address.version != 4:
+            continue
+        if not (address.is_loopback or address.is_link_local or address.is_multicast or address.is_unspecified or address in TALOS_DEFAULT_POD_CIDR):
+            candidates.add(str(address))
+    if len(candidates) != 1:
+        raise ValueError("expected exactly one usable DHCP IPv4 neighbor for the VM MAC address")
+    return candidates.pop()
+
+
 def shell_value(value: str) -> str:
     if "\x00" in value or "\n" in value or "\r" in value:
         raise ValueError("run-record values must not contain control characters")
@@ -104,6 +127,21 @@ def run(argv: list[str], apply: bool, capture: bool = False) -> str:
     return completed.stdout if capture else ""
 
 
+def discover_neighbor_address(ssh_target: str, vm_id: str, apply: bool) -> str:
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.:-]*", ssh_target):
+        raise ValueError("Proxmox SSH target is invalid")
+    if not re.fullmatch(r"[1-9][0-9]*", vm_id):
+        raise ValueError("Proxmox VM ID is invalid")
+    config = run(["ssh", ssh_target, "qm", "config", vm_id], apply, capture=True)
+    if not apply:
+        return "<discovered-from-neighbor-table>"
+    mac = re.search(r"^net0:.*?([0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){5})", config, re.MULTILINE)
+    if not mac:
+        raise ValueError("Proxmox VM net0 MAC address is absent")
+    neighbors = run(["ssh", ssh_target, "ip", "neigh", "show"], True, capture=True)
+    return select_neighbor_address(neighbors, mac.group(1))
+
+
 def tofu_handoff(tofu_directory: Path, state: Path) -> dict[str, Any]:
     result = subprocess.run(
         ["tofu", f"-chdir={tofu_directory}", "output", f"-state={state}", "-json"],
@@ -114,10 +152,11 @@ def tofu_handoff(tofu_directory: Path, state: Path) -> dict[str, Any]:
     output = json.loads(result.stdout).get("vgpu_test", {}).get("value")
     if not isinstance(output, dict):
         raise ValueError("OpenTofu state has no applied vgpu_test output")
-    for key in ("pve_node", "vm_id", "template_vm_id", "mdev_uuid", "parent_pci_device", "ipv4_addresses"):
+    for key in ("pve_node", "vm_id", "template_vm_id", "mdev_uuid", "parent_pci_device"):
         if not output.get(key):
             raise ValueError(f"OpenTofu vgpu_test output is missing {key}")
-    output["dhcp_address"] = select_dhcp_address(output["ipv4_addresses"])
+    addresses = output.get("ipv4_addresses")
+    output["dhcp_address"] = select_dhcp_address(addresses) if addresses else ""
     return output
 
 
@@ -153,6 +192,7 @@ def main() -> int:
     parser.add_argument("--run-directory", type=Path, required=True)
     parser.add_argument("--build-record", type=Path, required=True)
     parser.add_argument("--tofu-directory", type=Path, default=ROOT / "tofu/vgpu-test")
+    parser.add_argument("--proxmox-ssh-target")
     parser.add_argument("--cluster-name", default="vgpu-test")
     parser.add_argument("--secrets", type=Path)
     parser.add_argument("--join-machine-config", type=Path)
@@ -188,6 +228,10 @@ def main() -> int:
 
     handoff = tofu_handoff(args.tofu_directory, args.tofu_state)
     address = handoff["dhcp_address"]
+    if not address:
+        if not args.proxmox_ssh_target:
+            raise ValueError("QEMU guest agent has no DHCP address; pass --proxmox-ssh-target for neighbor discovery")
+        address = discover_neighbor_address(args.proxmox_ssh_target, str(handoff["vm_id"]), args.apply)
     if args.verify_maintenance_api:
         run(["talosctl", "--nodes", address, "version", "--insecure"], args.apply)
         return 0

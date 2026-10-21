@@ -33,6 +33,13 @@ class VgpuTalosLifecycleTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             module.select_dhcp_address([["192.0.2.44", "192.0.2.45"]])
 
+    def test_neighbor_discovery_uses_only_the_vm_mac_address(self) -> None:
+        module = lifecycle_module()
+        neighbors = "192.0.2.44 dev vmbr0 lladdr AA:BB:CC:DD:EE:FF REACHABLE\n192.0.2.45 dev vmbr0 lladdr 00:11:22:33:44:55 REACHABLE\n"
+        self.assertEqual(module.select_neighbor_address(neighbors, "aa:bb:cc:dd:ee:ff"), "192.0.2.44")
+        with self.assertRaises(ValueError):
+            module.select_neighbor_address(neighbors, "00:00:00:00:00:00")
+
     def test_build_record_requires_an_immutable_installer_and_talos_version(self) -> None:
         module = lifecycle_module()
         digest = "a" * 64
