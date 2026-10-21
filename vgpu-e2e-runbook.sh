@@ -203,7 +203,7 @@ groups:
   proxmox_vgpu: true
 EOF
       if resolver_output=$(NETBOX_API="$NETBOX_URL" NETBOX_TOKEN="$NETBOX_TOKEN" ansible-inventory \
-        -i "$NETBOX_VGPU_INVENTORY" --list 2>&1); then
+        -i "$NETBOX_VGPU_INVENTORY" --list); then
         [[ $(jq '._meta.hostvars | length' <<<"$resolver_output") == 1 ]] || fail "NetBox must return exactly one active Proxmox node."
         resolved_node=$(jq -r '._meta.hostvars | keys[0]' <<<"$resolver_output")
         resolved_ssh_target=$(jq -r --arg host "$resolved_node" '._meta.hostvars[$host].ansible_host // $host' <<<"$resolver_output")
