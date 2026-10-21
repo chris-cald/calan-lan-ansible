@@ -190,7 +190,8 @@ select_proxmox_target() {
     result=$(env ANSIBLE_INJECT_FACTS_AS_VARS=False ansible -i "$PROXMOX_VGPU_INVENTORY" "$candidate" -m ansible.builtin.command -a 'lspci -Dnn' -o 2>/dev/null) || continue
     [[ "$result" == *'10de:'* ]] || continue
     PROXMOX_VGPU_NODE=$candidate
-    PROXMOX_SSH_TARGET=$(jq -r --arg host "$candidate" '._meta.hostvars[$host].ansible_host // $host' <<<"$inventory_json")
+    PROXMOX_SSH_TARGET=$(jq -r --arg host "$candidate" '._meta.hostvars[$host].ansible_host | select(type == "string" and length > 0) // $host' <<<"$inventory_json")
+    PROXMOX_SSH_TARGET=${PROXMOX_SSH_TARGET%%/*}
     [[ "$PROXMOX_SSH_TARGET" =~ ^[A-Za-z0-9][A-Za-z0-9.:-]*$ ]] || fail "NetBox returned unsafe Proxmox connection data."
     printf 'Selected online NVIDIA-capable Proxmox node from NetBox inventory.\n'
     return
