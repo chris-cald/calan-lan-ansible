@@ -38,7 +38,7 @@
       - -subj
       - "/CN={{ pki_common_name }}"
       - -addext
-      - "subjectAltName=DNS:{{ pki_san_dns }}"
+      - "subjectAltName=DNS:{{ pki_san_dns | replace(',', ',DNS:') }}"
   changed_when: true
   no_log: true
 
