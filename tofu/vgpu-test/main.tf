@@ -22,6 +22,10 @@ resource "proxmox_virtual_environment_vm" "vgpu_test" {
     enabled = var.vgpu_qemu_agent_enabled
   }
 
+  network_device {
+    bridge = var.vgpu_test_network_bridge
+  }
+
   clone {
     vm_id        = var.vgpu_test_template_vm_id
     node_name    = var.vgpu_test_node_name

@@ -153,6 +153,9 @@ def test_tofu_defers_qemu_agent_until_talos_is_configured() -> None:
     variables = (ROOT / "tofu/vgpu-test/variables.tf").read_text()
     assert "enabled = var.vgpu_qemu_agent_enabled" in source
     assert 'variable "vgpu_qemu_agent_enabled"' in variables
+    assert 'variable "vgpu_test_network_bridge"' in variables
+    assert "network_device" in source
+    assert "bridge = var.vgpu_test_network_bridge" in source
 
 
 def test_tofu_vgpu_hostpci_uses_provider_schema_names() -> None:
