@@ -142,10 +142,19 @@
     fail_msg: Issued certificate does not contain the requested DNS SAN.
   no_log: true
 
+- name: Stage issuer certificate for the target chain
+  ansible.builtin.copy:
+    src: "{{ pki_ca_cert_path }}"
+    dest: "{{ pki_controller_workspace.path }}/issuer.pem"
+    mode: "0600"
+  delegate_to: localhost
+  become: false
+  no_log: true
+
 - name: Build target certificate chain
   ansible.builtin.assemble:
     src: "{{ pki_controller_workspace.path }}"
-    regexp: "^(certificate\\.pem)$"
+    regexp: "^(certificate|issuer)\\.pem$"
     dest: "{{ pki_controller_workspace.path }}/fullchain.pem"
     mode: "0600"
   delegate_to: localhost
