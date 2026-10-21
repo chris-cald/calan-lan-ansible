@@ -148,6 +148,13 @@ def test_provision_accepts_flat_or_grouped_ipv4_outputs() -> None:
     assert module.select_dhcp_address([["10.10.0.182"], ["10.244.0.0", "10.244.0.1"]]) == "10.10.0.182"
 
 
+def test_tofu_defers_qemu_agent_until_talos_is_configured() -> None:
+    source = (ROOT / "tofu/vgpu-test/main.tf").read_text()
+    variables = (ROOT / "tofu/vgpu-test/variables.tf").read_text()
+    assert "enabled = var.vgpu_qemu_agent_enabled" in source
+    assert 'variable "vgpu_qemu_agent_enabled"' in variables
+
+
 def test_tofu_vgpu_hostpci_uses_provider_schema_names() -> None:
     main = read("tofu/vgpu-test/main.tf")
     assert 'machine   = "q35"' in main

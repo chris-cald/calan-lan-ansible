@@ -52,6 +52,12 @@ variable "vgpu_test_clone_storage" {
   default     = "local-lvm"
 }
 
+variable "vgpu_qemu_agent_enabled" {
+  description = "Enable QEMU guest agent only after Talos machine configuration."
+  type        = bool
+  default     = false
+}
+
 variable "vgpu_mdev_attach" {
   description = "Attach the selected vGPU profile only after installed-disk validation."
   type        = bool
