@@ -4,13 +4,11 @@
 from __future__ import annotations
 
 import argparse
-from concurrent.futures import ThreadPoolExecutor
 import ipaddress
 import json
 import os
 import re
 import shlex
-import socket
 import subprocess
 import sys
 from pathlib import Path
@@ -63,36 +61,19 @@ def select_dhcp_address(address_groups: list[list[str]]) -> str:
     return candidates.pop()
 
 
-def maintenance_network(addresses: str) -> ipaddress.IPv4Network:
-    """Return the sole private IPv4 subnet small enough for a bounded probe."""
-    candidates: set[ipaddress.IPv4Network] = set()
-    for interface in json.loads(addresses):
-        for address in interface.get("addr_info", []):
-            if address.get("family") != "inet":
-                continue
-            local = ipaddress.ip_address(address["local"])
-            network = ipaddress.ip_network(f"{local}/{address['prefixlen']}", strict=False)
-            if local.is_private and network.num_addresses <= 256:
-                candidates.add(network)
-    if len(candidates) != 1:
-        raise ValueError("expected exactly one private IPv4 subnet of at most 256 addresses")
-    return candidates.pop()
-
-
-def maintenance_address(network: ipaddress.IPv4Network) -> str:
-    """Find the one Talos maintenance API on a bounded local subnet."""
-    def probe(address: ipaddress.IPv4Address) -> str | None:
-        try:
-            with socket.create_connection((str(address), 50000), timeout=0.5):
-                return str(address)
-        except OSError:
-            return None
-
-    with ThreadPoolExecutor(max_workers=32) as executor:
-        candidates = {candidate for candidate in executor.map(probe, network.hosts()) if candidate}
-    if len(candidates) != 1:
-        raise ValueError(f"expected exactly one Talos maintenance API on {network}; found {len(candidates)}")
-    return candidates.pop()
+def qemu_agent_address(interfaces: str) -> str:
+    """Return the sole usable IPv4 address reported by QEMU guest agent JSON."""
+    payload = json.loads(interfaces)
+    result = payload.get("result", payload)
+    if not isinstance(result, list):
+        raise ValueError("QEMU guest agent returned an invalid interface list")
+    return select_dhcp_address(
+        [
+            [address.get("ip-address", "") for address in interface.get("ip-addresses", [])]
+            for interface in result
+            if isinstance(interface, dict)
+        ]
+    )
 
 
 def shell_value(value: str) -> str:
@@ -139,23 +120,19 @@ def run(argv: list[str], apply: bool, capture: bool = False) -> str:
     return completed.stdout if capture else ""
 
 
-def discover_neighbor_address(ssh_target: str, vm_id: str, apply: bool) -> str:
+def discover_qemu_agent_address(ssh_target: str, vm_id: str, apply: bool) -> str:
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.:-]*", ssh_target):
         raise ValueError("Proxmox SSH target is invalid")
     if not re.fullmatch(r"[1-9][0-9]*", vm_id):
         raise ValueError("Proxmox VM ID is invalid")
-    config = run(["ssh", ssh_target, "sudo", "-n", SAFE_SUDO, "qm-get-config", vm_id], apply, capture=True)
-    if not apply:
-        return "<discovered-from-maintenance-api>"
-    bridge = re.search(r"^net0:.*(?:^|,)bridge=([A-Za-z0-9._-]+)", config, re.MULTILINE)
-    if not bridge:
-        raise ValueError("Proxmox VM net0 bridge is absent")
-    addresses = run(
-        ["ssh", ssh_target, "sudo", "-n", SAFE_SUDO, "ip-address-show", bridge.group(1)],
-        True,
+    interfaces = run(
+        ["ssh", ssh_target, "sudo", "-n", SAFE_SUDO, "qm-guest-agent-network", vm_id],
+        apply,
         capture=True,
     )
-    return maintenance_address(maintenance_network(addresses))
+    if not apply:
+        return "<discovered-from-qemu-guest-agent>"
+    return qemu_agent_address(interfaces)
 
 
 def tofu_handoff(tofu_directory: Path, state: Path) -> dict[str, Any]:
@@ -247,7 +224,7 @@ def main() -> int:
     if not address:
         if not args.proxmox_ssh_target:
             raise ValueError("QEMU guest agent has no DHCP address; pass --proxmox-ssh-target for neighbor discovery")
-        address = discover_neighbor_address(args.proxmox_ssh_target, str(handoff["vm_id"]), args.apply)
+        address = discover_qemu_agent_address(args.proxmox_ssh_target, str(handoff["vm_id"]), args.apply)
     if args.verify_maintenance_api:
         run(["talosctl", "--nodes", address, "version", "--insecure"], args.apply)
         return 0

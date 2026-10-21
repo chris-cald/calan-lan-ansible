@@ -27,18 +27,12 @@ class VgpuTalosLifecycleTests(unittest.TestCase):
             self.assertIn(field, outputs)
         self.assertNotIn("proxmox_api_token", outputs)
 
-    def test_dhcp_selection_requires_one_routable_ipv4_address(self) -> None:
+    def test_qemu_guest_agent_selection_requires_one_routable_ipv4_address(self) -> None:
         module = lifecycle_module()
-        self.assertEqual(module.select_dhcp_address([["127.0.0.1", "192.0.2.44"]]), "192.0.2.44")
+        interfaces = '{"result":[{"ip-addresses":[{"ip-address":"127.0.0.1"},{"ip-address":"192.0.2.44"}]}]}'
+        self.assertEqual(module.qemu_agent_address(interfaces), "192.0.2.44")
         with self.assertRaises(ValueError):
-            module.select_dhcp_address([["192.0.2.44", "192.0.2.45"]])
-
-    def test_maintenance_discovery_uses_a_bounded_private_interface_subnet(self) -> None:
-        module = lifecycle_module()
-        addresses = '[{"addr_info":[{"family":"inet","local":"192.168.44.2","prefixlen":24}]}]'
-        self.assertEqual(module.maintenance_network(addresses), module.ipaddress.ip_network("192.168.44.0/24"))
-        with self.assertRaises(ValueError):
-            module.maintenance_network('[{"addr_info":[{"family":"inet","local":"10.0.0.1","prefixlen":16}]}]')
+            module.qemu_agent_address('{"result":[{"ip-addresses":[{"ip-address":"192.0.2.44"},{"ip-address":"192.0.2.45"}]}]}')
 
     def test_build_record_requires_an_immutable_installer_and_talos_version(self) -> None:
         module = lifecycle_module()

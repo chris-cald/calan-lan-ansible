@@ -176,16 +176,10 @@ case "$cmd" in
     exec "$QM" config "$1"
     ;;
 
-  ip-neigh-show)
-    IP="$(first_executable /usr/sbin/ip /usr/bin/ip /bin/ip)" || die "ip not found"
-    [[ "$#" -eq 0 ]] || die "ip-neigh-show accepts no arguments"
-    exec "$IP" neigh show
-    ;;
-
-  ip-address-show)
-    IP="$(first_executable /usr/sbin/ip /usr/bin/ip /bin/ip)" || die "ip not found"
-    [[ "$#" -eq 1 && "$1" =~ ^[A-Za-z0-9._-]+$ ]] || die "ip-address-show requires one interface name"
-    exec "$IP" -j address show dev "$1"
+  qm-guest-agent-network)
+    QM="$(first_executable /usr/sbin/qm /usr/bin/qm)" || die "qm not found"
+    [[ "$#" -eq 1 && "$1" =~ ^[1-9][0-9]*$ ]] || die "qm-guest-agent-network requires one VM ID"
+    exec "$QM" agent "$1" network-get-interfaces
     ;;
 
   qm-create-talos-template)

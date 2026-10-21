@@ -148,11 +148,12 @@ def test_provision_accepts_flat_or_grouped_ipv4_outputs() -> None:
     assert module.select_dhcp_address([["10.10.0.182"], ["10.244.0.0", "10.244.0.1"]]) == "10.10.0.182"
 
 
-def test_tofu_defers_qemu_agent_until_talos_is_configured() -> None:
+def test_tofu_enables_qemu_agent_for_installer_dhcp_discovery() -> None:
     source = (ROOT / "tofu/vgpu-test/main.tf").read_text()
     variables = (ROOT / "tofu/vgpu-test/variables.tf").read_text()
     assert "enabled = var.vgpu_qemu_agent_enabled" in source
     assert 'variable "vgpu_qemu_agent_enabled"' in variables
+    assert "default     = true" in variables
     assert 'variable "vgpu_test_network_bridge"' in variables
     assert "network_device" in source
     assert "bridge = var.vgpu_test_network_bridge" in source
@@ -186,6 +187,7 @@ if __name__ == "__main__":
     test_builder_rejects_public_nvidia_extension_outputs()
     test_builder_dry_run_validates_the_protected_build_contract()
     test_provision_accepts_flat_or_grouped_ipv4_outputs()
+    test_tofu_enables_qemu_agent_for_installer_dhcp_discovery()
     test_tofu_vgpu_hostpci_uses_provider_schema_names()
     test_flux_gpu_fixture_has_a_suspended_opt_in_kustomization()
     print("Talos vGPU builder and Flux gate contract checks passed")

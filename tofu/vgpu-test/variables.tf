@@ -58,9 +58,9 @@ variable "vgpu_test_network_bridge" {
 }
 
 variable "vgpu_qemu_agent_enabled" {
-  description = "Enable QEMU guest agent only after Talos machine configuration."
+  description = "Enable QEMU guest agent so the installer DHCP address can be discovered."
   type        = bool
-  default     = false
+  default     = true
 }
 
 variable "vgpu_mdev_attach" {
