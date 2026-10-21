@@ -103,7 +103,7 @@
   delegate_to: localhost
   become: false
   changed_when: true
-  no_log: true
+  no_log: false
 
 - name: Verify issued certificate chain and hostname
   ansible.builtin.command:
@@ -112,9 +112,24 @@
       - verify
       - -CAfile
       - "{{ pki_ca_cert_path }}"
-      - -verify_hostname
-      - "{{ pki_common_name }}"
+      - -purpose
+      - sslserver
       - "{{ pki_controller_workspace.path }}/certificate.pem"
+  delegate_to: localhost
+  become: false
+  changed_when: false
+  no_log: true
+
+- name: Verify issued certificate hostname
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - x509
+      - -in
+      - "{{ pki_controller_workspace.path }}/certificate.pem"
+      - -noout
+      - -checkhost
+      - "{{ pki_common_name }}"
   delegate_to: localhost
   become: false
   changed_when: false
