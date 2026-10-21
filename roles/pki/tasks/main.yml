@@ -90,6 +90,8 @@
       - "{{ pki_ca_cert_path }}"
       - -CAkey
       - "{{ pki_ca_key_path }}"
+      - -CAserial
+      - "{{ pki_controller_workspace.path }}/ca.srl"
       - -CAcreateserial
       - -out
       - "{{ pki_controller_workspace.path }}/certificate.pem"
