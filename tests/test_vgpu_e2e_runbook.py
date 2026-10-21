@@ -70,6 +70,7 @@ class VgpuE2ERunbookTests(unittest.TestCase):
         self.assertIn("write_scoped_proxmox_inventory", content)
         self.assertIn('PROXMOX_VGPU_INVENTORY=$SCOPED_PROXMOX_VGPU_INVENTORY', content)
         self.assertIn('expected exactly one selected inventory host', content)
+        self.assertIn('.proxmox_vgpu.hosts', content)
         self.assertIn('fallback inventory does not identify exactly one Proxmox host', content)
 
     def test_empty_become_arguments_are_safe_with_nounset(self) -> None:

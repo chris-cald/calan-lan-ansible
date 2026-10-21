@@ -205,7 +205,7 @@ write_scoped_proxmox_inventory() {
     rm -f "$temporary"
     fail "Could not validate the selected Proxmox inventory host."
   }
-  [[ $(jq -r '._meta.hostvars | keys | join("\\n")' <<<"$listed") == "$candidate" ]] || {
+  [[ $(jq -r --arg host "$candidate" '.proxmox_vgpu.hosts | length == 1 and .[0] == $host' <<<"$listed") == true ]] || {
     rm -f "$temporary"
     fail "expected exactly one selected inventory host"
   }
