@@ -38,7 +38,7 @@ done
 }
 (( REBOOT )) || { echo "--reboot is required" >&2; exit 2; }
 
-for command in qm mdevctl systemctl nvidia-uninstall update-initramfs reboot; do
+for command in qm mdevctl systemctl update-initramfs reboot; do
   command -v "$command" >/dev/null || { echo "required command is missing: $command" >&2; exit 2; }
 done
 
@@ -67,7 +67,9 @@ while IFS= read -r unit_path; do
 done < <(find /etc/systemd/system -maxdepth 1 -name 'vgpu-unlock-*.service' -type f -print)
 rm -rf /etc/systemd/system/nvidia-vgpud.service.d /etc/systemd/system/nvidia-vgpu-mgr.service.d
 systemctl daemon-reload
-nvidia-uninstall --silent
+if command -v nvidia-uninstall >/dev/null; then
+  nvidia-uninstall --silent
+fi
 rm -f /var/lib/vz/template/iso/talos-vgpu.iso
 update-initramfs -u -k all
 reboot

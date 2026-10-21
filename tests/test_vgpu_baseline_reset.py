@@ -28,6 +28,8 @@ class VgpuBaselineResetTests(unittest.TestCase):
         ):
             self.assertIn(required, script)
 
+        self.assertIn('if command -v nvidia-uninstall >/dev/null; then', script)
+        self.assertNotIn('for command in qm mdevctl systemctl nvidia-uninstall update-initramfs reboot', script)
         self.assertNotIn("sudo", script)
 
 
