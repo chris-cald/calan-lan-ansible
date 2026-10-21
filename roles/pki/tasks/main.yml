@@ -169,6 +169,7 @@
       - set
       - "{{ pki_target_workspace.path }}/fullchain.pem"
       - "{{ pki_target_workspace.path }}/key.pem"
+      - --force
   changed_when: true
   no_log: true
 
