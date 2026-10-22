@@ -11,6 +11,7 @@ ASK_BECOME_PASS=${VGPU_E2E_ASK_BECOME_PASS:-0}
 BECOME_PASSWORD_FILE=${VGPU_E2E_BECOME_PASSWORD_FILE:-}
 APPLY_UNLOCK=${VGPU_E2E_APPLY_UNLOCK:-0}
 APPLY_UNLOCK_CLI=0
+VGPU_E2E_FORCE_TALOS_PROVISION=${VGPU_E2E_FORCE_TALOS_PROVISION:-0}
 COLLECT_INPUTS=0
 CURRENT_STAGE="startup"
 GUEST_CHECKPOINT_REACHED=0
@@ -950,6 +951,9 @@ provision_args=(python3 talos/vgpu-extension/provision.py
   --proxmox-ssh-target "$PROXMOX_SSH_TARGET"
   --apply
   --confirmation apply-disposable-vgpu-talos)
+if [[ "$VGPU_E2E_FORCE_TALOS_PROVISION" == "1" ]]; then
+  provision_args+=(--force)
+fi
 if [[ -n "$VGPU_JOIN_MACHINE_CONFIG" ]]; then
   require_file VGPU_JOIN_MACHINE_CONFIG 'Existing-cluster Talos machine configuration path'
   require_file TALOSCONFIG 'Existing-cluster Talos client configuration path'

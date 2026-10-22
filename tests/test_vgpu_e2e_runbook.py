@@ -22,6 +22,8 @@ class VgpuE2ERunbookTests(unittest.TestCase):
         self.assertIn("mdev field expects the profile type", content)
         self.assertIn("apply-disposable-vgpu-test", content)
         self.assertIn("apply-disposable-vgpu-talos", content)
+        self.assertIn("VGPU_E2E_FORCE_TALOS_PROVISION", content)
+        self.assertIn('provision_args+=(--force)', content)
         self.assertIn("flux bootstrap git", content)
         self.assertIn("flux reconcile kustomization", content)
         self.assertIn("gpu-smoke", content)
