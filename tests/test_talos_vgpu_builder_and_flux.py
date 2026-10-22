@@ -157,6 +157,7 @@ def test_tofu_enables_qemu_agent_for_installer_dhcp_discovery() -> None:
     assert 'variable "vgpu_test_network_bridge"' in variables
     assert "network_device" in source
     assert "bridge = var.vgpu_test_network_bridge" in source
+    assert 'cpu {\n    type = "host"\n  }' in source
 
 
 def test_tofu_vgpu_hostpci_uses_provider_schema_names() -> None:
