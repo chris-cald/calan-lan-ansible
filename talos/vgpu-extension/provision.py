@@ -9,8 +9,10 @@ import json
 import os
 import re
 import shlex
+import socket
 import subprocess
 import sys
+import time
 from pathlib import Path
 from typing import Any
 
@@ -59,6 +61,19 @@ def select_dhcp_address(address_groups: list[list[str]]) -> str:
             f"found {', '.join(sorted(candidates)) or 'none'}"
         )
     return candidates.pop()
+
+
+def wait_for_talos_api(address: str, timeout: int = 300) -> None:
+    """Wait for Talos to restart its API after applying its machine config."""
+    deadline = time.monotonic() + timeout
+    while True:
+        try:
+            with socket.create_connection((address, 50000), timeout=2):
+                return
+        except OSError:
+            if time.monotonic() >= deadline:
+                raise RuntimeError("Talos API did not return after configuration")
+            time.sleep(2)
 
 
 def qemu_agent_address(interfaces: str) -> str:
@@ -265,6 +280,8 @@ def main() -> int:
         )
 
     run(["talosctl", "apply-config", "--insecure", "--nodes", address, "--file", str(machine_config)], args.apply)
+    if args.apply:
+        wait_for_talos_api(address)
     if not args.join_machine_config:
         run(["talosctl", "--talosconfig", str(talosconfig), "--endpoints", address, "--nodes", address, "bootstrap"], args.apply)
     run(["talosctl", "--talosconfig", str(talosconfig), "--endpoints", address, "--nodes", address, "health", "--wait-timeout=10m"], args.apply)

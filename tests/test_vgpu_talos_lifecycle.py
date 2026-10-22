@@ -6,6 +6,7 @@ import stat
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -26,6 +27,12 @@ class VgpuTalosLifecycleTests(unittest.TestCase):
         for field in ("pve_node", "vm_id", "template_vm_id", "mdev_uuid", "parent_pci_device", "ipv4_addresses"):
             self.assertIn(field, outputs)
         self.assertNotIn("proxmox_api_token", outputs)
+
+    def test_wait_for_talos_api_times_out_cleanly(self) -> None:
+        module = lifecycle_module()
+        with mock.patch.object(module.socket, "create_connection", side_effect=OSError), mock.patch.object(module.time, "monotonic", side_effect=[0, 300]), mock.patch.object(module.time, "sleep"):
+            with self.assertRaises(RuntimeError):
+                module.wait_for_talos_api("192.0.2.44", timeout=300)
 
     def test_qemu_guest_agent_selection_requires_one_routable_ipv4_address(self) -> None:
         module = lifecycle_module()
