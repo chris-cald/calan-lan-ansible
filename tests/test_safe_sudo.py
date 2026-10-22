@@ -39,7 +39,7 @@ def test_talos_template_qm_capabilities_are_fixed_and_narrow() -> None:
     assert "qm-template)" in dispatcher
     assert "qm-verify-talos-template)" in dispatcher
     assert "qm-create-talos-template requires VM ID and name" in dispatcher
-    assert 'exec "$QM" create "$vmid" --name "$name"' in dispatcher
+    assert 'exec "$QM" create "$vmid" --name "$name" --cores 2 --memory 4096' in dispatcher
     assert "qm-get-config)" in dispatcher
     assert 'exec "$QM" config "$1"' in dispatcher
     assert "qm-guest-agent-network)" in dispatcher
