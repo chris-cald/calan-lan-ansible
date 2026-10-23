@@ -231,7 +231,7 @@ select_proxmox_target() {
     printf 'Selected online NVIDIA-capable Proxmox node from NetBox inventory.\n'
     return
   done < <(jq -r '._meta.hostvars | keys[]' <<<"$inventory_json" | sort)
-  fail "No online NetBox Proxmox node has an installed NVIDIA GPU."
+  return 1 # NetBox data may be stale; use the protected fallback.
 }
 
 resolve_proxmox_target() {
@@ -260,8 +260,10 @@ EOF
         -i "$NETBOX_VGPU_INVENTORY" --list); then
         [[ $(jq '._meta.hostvars | length' <<<"$resolver_output") -gt 0 ]] || fail "NetBox returned no active Proxmox nodes."
         PROXMOX_VGPU_INVENTORY=$NETBOX_VGPU_INVENTORY
-        select_proxmox_target "$resolver_output"
-        return
+        if select_proxmox_target "$resolver_output"; then
+          return
+        fi
+        reason='no online NetBox node passed NVIDIA GPU discovery'
       fi
       reason=$(netbox_failure_reason "$resolver_output")
     else

@@ -62,6 +62,7 @@ class VgpuE2ERunbookTests(unittest.TestCase):
         self.assertIn("- name: __no_vgpu_virtual_machines__", content)
         self.assertNotIn("curl --fail --silent", content)
         self.assertIn("select_proxmox_target", content)
+        self.assertIn('return 1 # NetBox data may be stale; use the protected fallback.', content)
         self.assertIn("lspci -Dnn", content)
         self.assertIn("NetBox resolution failed (%s); using protected local inventory", content)
         self.assertIn('-var="vgpu_test_node_name=$PROXMOX_VGPU_NODE"', content)
