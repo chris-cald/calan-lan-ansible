@@ -135,6 +135,18 @@ def run(argv: list[str], apply: bool, capture: bool = False) -> str:
     return completed.stdout if capture else ""
 
 
+def retry_bootstrap(argv: list[str], apply: bool) -> None:
+    """Bootstrap only after the post-config Talos API restart has settled."""
+    for attempt in range(10):
+        try:
+            run(argv, apply)
+            return
+        except subprocess.CalledProcessError:
+            if attempt == 9:
+                raise
+            time.sleep(3)
+
+
 def discover_qemu_agent_address(ssh_target: str, vm_id: str, apply: bool) -> str:
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.:-]*", ssh_target):
         raise ValueError("Proxmox SSH target is invalid")
@@ -283,7 +295,7 @@ def main() -> int:
     if args.apply:
         wait_for_talos_api(address)
     if not args.join_machine_config:
-        run(["talosctl", "--talosconfig", str(talosconfig), "--endpoints", address, "--nodes", address, "bootstrap"], args.apply)
+        retry_bootstrap(["talosctl", "--talosconfig", str(talosconfig), "--endpoints", address, "--nodes", address, "bootstrap"], args.apply)
     run(["talosctl", "--talosconfig", str(talosconfig), "--endpoints", address, "--nodes", address, "health", "--wait-timeout=10m"], args.apply)
     run(["talosctl", "--talosconfig", str(talosconfig), "--endpoints", address, "--nodes", address, "kubeconfig", str(kubeconfig), "--merge=false", "--force"], args.apply)
 

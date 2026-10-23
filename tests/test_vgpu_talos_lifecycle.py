@@ -34,6 +34,11 @@ class VgpuTalosLifecycleTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 module.wait_for_talos_api("192.0.2.44", timeout=300)
 
+    def test_bootstrap_retries_transient_talos_api_restart(self) -> None:
+        module = lifecycle_module()
+        with mock.patch.object(module, "run", side_effect=[subprocess.CalledProcessError(1, ["talosctl"]), ""]), mock.patch.object(module.time, "sleep"):
+            module.retry_bootstrap(["talosctl", "bootstrap"], True)
+
     def test_qemu_guest_agent_selection_requires_one_routable_ipv4_address(self) -> None:
         module = lifecycle_module()
         interfaces = '{"result":[{"ip-addresses":[{"ip-address":"127.0.0.1"},{"ip-address":"192.0.2.44"}]}]}'
