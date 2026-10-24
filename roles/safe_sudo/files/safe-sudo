@@ -222,6 +222,12 @@ case "$cmd" in
     rm -f "$source_path"
     ;;
 
+  qm-set-talos-disk-boot)
+    QM="$(first_executable /usr/sbin/qm /usr/bin/qm)" || die "qm not found"
+    [[ "$#" -eq 1 && "$1" =~ ^[1-9][0-9]*$ ]] || die "qm-set-talos-disk-boot requires one VM ID"
+    exec "$QM" set "$1" --boot "order=scsi0;ide2"
+    ;;
+
   qm-set-talos-installer)
     QM="$(first_executable /usr/sbin/qm /usr/bin/qm)" || die "qm not found"
     [[ "$#" -eq 2 ]] || die "qm-set-talos-installer requires VM ID and ISO name"

@@ -291,6 +291,10 @@ def main() -> int:
             args.apply,
         )
 
+    run(
+        ["ssh", args.proxmox_ssh_target, "sudo", "-n", SAFE_SUDO, "qm-set-talos-disk-boot", str(handoff["vm_id"])],
+        args.apply,
+    )
     run(["talosctl", "apply-config", "--insecure", "--nodes", address, "--file", str(machine_config)], args.apply)
     if args.apply:
         wait_for_talos_api(address)

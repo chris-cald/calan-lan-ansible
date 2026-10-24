@@ -36,6 +36,8 @@ def test_talos_template_qm_capabilities_are_fixed_and_narrow() -> None:
     assert 'exec "$QM" set "$vmid" --efidisk0 "$storage:0,efitype=4m,pre-enrolled-keys=0"' in dispatcher
     assert "qm-install-talos-iso)" in dispatcher
     assert "qm-set-talos-installer)" in dispatcher
+    assert "qm-set-talos-disk-boot)" in dispatcher
+    assert 'exec "$QM" set "$1" --boot "order=scsi0;ide2"' in dispatcher
     assert "qm-template)" in dispatcher
     assert "qm-verify-talos-template)" in dispatcher
     assert "qm-create-talos-template requires VM ID and name" in dispatcher
@@ -48,6 +50,7 @@ def test_talos_template_qm_capabilities_are_fixed_and_narrow() -> None:
     assert '"pvesh-get", "/cluster/nextid"' in template
     assert '"qm-nextid"' not in template
     assert '"qm-set-talos-efi", template_id, args.disk_storage' in template
+    assert '"qm-set-talos-disk-boot", str(handoff["vm_id"])' in read("talos/vgpu-extension/provision.py")
 
 
 def test_deployment_playbook_requires_a_typed_confirmation() -> None:
