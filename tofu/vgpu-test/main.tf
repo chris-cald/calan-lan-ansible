@@ -23,7 +23,8 @@ resource "proxmox_virtual_environment_vm" "vgpu_test" {
   }
 
   cpu {
-    type = "host"
+    cores = 2
+    type  = "host"
   }
 
   network_device {
