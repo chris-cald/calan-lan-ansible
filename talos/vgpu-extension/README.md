@@ -17,7 +17,11 @@ publish a custom GRID/vGPU extension image; the builder rejects output records
 that point back at the public `nonfree-kmod-nvidia-*` or
 `nvidia-open-gpu-kernel-modules-*` extensions. The final target must write JSON
 at `BUILD_RESULT_PATH` containing immutable `kernel_image`, `extension_image`,
-and `installer_image` OCI references using `@sha256:` digests.
+and `installer_image` OCI references using `@sha256:` digests. It must also
+write `build_contract` with `platform: linux/amd64`, required extensions
+(`siderolabs/qemu-guest-agent` and `nvidia-container-toolkit`), and serial
+console arguments (`console=tty0`, `console=ttyS0,115200`). The controller
+rejects artifacts without this diagnostic boot contract before VM provisioning.
 
 The least-risky GRID route may reuse a caller-supplied immutable GRID
 extension image after verifying its digest reference through the registry. This

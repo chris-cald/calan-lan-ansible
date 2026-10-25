@@ -79,15 +79,28 @@ def verify_sha256(path: Path, expected: str) -> None:
         raise ValueError(f"SHA-256 mismatch for {path}")
 
 
-def validate_result(result: dict[str, str]) -> None:
+def validate_result(result: dict[str, object]) -> None:
     missing = sorted(OUTPUT_REQUIRED - result.keys())
     if missing:
         raise ValueError(f"build result is missing: {', '.join(missing)}")
     for field in OUTPUT_REQUIRED:
-        if not DIGEST_REF.fullmatch(result[field]):
+        value = result[field]
+        if not isinstance(value, str) or not DIGEST_REF.fullmatch(value):
             raise ValueError(f"{field} must be an immutable OCI digest reference")
-    if PUBLIC_NVIDIA_EXTENSION.search(result["extension_image"]):
+    extension_image = result["extension_image"]
+    if isinstance(extension_image, str) and PUBLIC_NVIDIA_EXTENSION.search(extension_image):
         raise ValueError("extension_image must be a GRID/vGPU extension, not the public NVIDIA extension")
+    contract = result.get("build_contract")
+    if not isinstance(contract, dict):
+        raise ValueError("build result is missing build_contract from the protected vgpu-imager")
+    if contract.get("platform") != "linux/amd64":
+        raise ValueError("build_contract platform must be linux/amd64")
+    extensions = contract.get("required_extensions")
+    if not isinstance(extensions, list) or not set(REQUIRED_TALOS_EXTENSIONS).issubset(extensions):
+        raise ValueError("build_contract is missing required Talos extensions")
+    serial = contract.get("serial_console_args")
+    if not isinstance(serial, list) or not {"console=tty0", "console=ttyS0,115200"}.issubset(serial):
+        raise ValueError("build_contract is missing the Proxmox serial console arguments")
 
 
 def checkout(workspace: Path, name: str, url: str, revision: str, dry_run: bool) -> Path:
