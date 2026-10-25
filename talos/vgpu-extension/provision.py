@@ -186,10 +186,18 @@ def capture_serial_boot(ssh_target: str, vm_id: str, evidence: Path, apply: bool
 
 def verify_talos_address(address: str, handoff_address: str, ssh_target: str, vm_id: str, apply: bool) -> str:
     """Fail closed if post-config QEMU guest-agent discovery changed the endpoint."""
-    current = talos_address(handoff_address, ssh_target, vm_id, apply)
-    if current != address:
-        raise RuntimeError("QEMU guest agent address changed after apply-config")
-    return current
+    for _ in range(12):
+        try:
+            current = talos_address(handoff_address, ssh_target, vm_id, apply)
+        except (subprocess.CalledProcessError, ValueError):
+            if not apply:
+                raise
+            time.sleep(5)
+            continue
+        if current != address:
+            raise RuntimeError("QEMU guest agent address changed after apply-config")
+        return current
+    raise RuntimeError("QEMU guest agent did not return after serial capture")
 
 
 def tofu_handoff(tofu_directory: Path, state: Path) -> dict[str, Any]:

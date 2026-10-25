@@ -53,6 +53,12 @@ class VgpuTalosLifecycleTests(unittest.TestCase):
             self.assertEqual(module.talos_address("192.0.2.44", "pve.example", "100", True), "192.0.2.45")
         discover.assert_called_once_with("pve.example", "100", True)
 
+    def test_post_config_qemu_guest_agent_retry_absorbs_serial_reboot(self) -> None:
+        module = lifecycle_module()
+        transient = subprocess.CalledProcessError(255, ["ssh"])
+        with mock.patch.object(module, "talos_address", side_effect=[transient, "192.0.2.44"]), mock.patch.object(module.time, "sleep"):
+            self.assertEqual(module.verify_talos_address("192.0.2.44", "192.0.2.43", "pve.example", "100", True), "192.0.2.44")
+
     def test_post_config_qemu_guest_agent_address_must_match_selected_endpoint(self) -> None:
         module = lifecycle_module()
         with mock.patch.object(module, "talos_address", return_value="192.0.2.44"):
