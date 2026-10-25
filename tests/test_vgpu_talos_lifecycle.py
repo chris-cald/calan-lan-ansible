@@ -46,6 +46,20 @@ class VgpuTalosLifecycleTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             module.qemu_agent_address('{"result":[{"ip-addresses":[{"ip-address":"192.0.2.44"},{"ip-address":"192.0.2.45"}]}]}')
 
+    def test_qemu_guest_agent_address_overrides_stale_tofu_handoff(self) -> None:
+        module = lifecycle_module()
+        with mock.patch.object(module, "discover_qemu_agent_address", return_value="192.0.2.45") as discover:
+            self.assertEqual(module.talos_address("192.0.2.44", "pve.example", "100", True), "192.0.2.45")
+        discover.assert_called_once_with("pve.example", "100", True)
+
+    def test_post_config_qemu_guest_agent_address_must_match_selected_endpoint(self) -> None:
+        module = lifecycle_module()
+        with mock.patch.object(module, "talos_address", return_value="192.0.2.44"):
+            self.assertEqual(module.verify_talos_address("192.0.2.44", "192.0.2.43", "pve.example", "100", True), "192.0.2.44")
+        with mock.patch.object(module, "talos_address", return_value="192.0.2.45"):
+            with self.assertRaisesRegex(RuntimeError, "changed"):
+                module.verify_talos_address("192.0.2.44", "192.0.2.43", "pve.example", "100", True)
+
     def test_build_record_requires_an_immutable_installer_and_talos_version(self) -> None:
         module = lifecycle_module()
         digest = "a" * 64

@@ -162,6 +162,23 @@ def discover_qemu_agent_address(ssh_target: str, vm_id: str, apply: bool) -> str
     return qemu_agent_address(interfaces)
 
 
+def talos_address(handoff_address: str, ssh_target: str, vm_id: str, apply: bool) -> str:
+    """Prefer QEMU guest-agent DHCP evidence over a potentially stale handoff."""
+    if ssh_target:
+        return discover_qemu_agent_address(ssh_target, vm_id, apply)
+    if handoff_address:
+        return handoff_address
+    raise ValueError("QEMU guest agent has no DHCP address; pass --proxmox-ssh-target")
+
+
+def verify_talos_address(address: str, handoff_address: str, ssh_target: str, vm_id: str, apply: bool) -> str:
+    """Fail closed if post-config QEMU guest-agent discovery changed the endpoint."""
+    current = talos_address(handoff_address, ssh_target, vm_id, apply)
+    if current != address:
+        raise RuntimeError("QEMU guest agent address changed after apply-config")
+    return current
+
+
 def tofu_handoff(tofu_directory: Path, state: Path) -> dict[str, Any]:
     result = subprocess.run(
         ["tofu", f"-chdir={tofu_directory}", "output", f"-state={state}", "-json"],
@@ -247,11 +264,7 @@ def main() -> int:
         args.run_directory.mkdir(mode=0o700, parents=True, exist_ok=True)
 
     handoff = tofu_handoff(args.tofu_directory, args.tofu_state)
-    address = handoff["dhcp_address"]
-    if not address:
-        if not args.proxmox_ssh_target:
-            raise ValueError("QEMU guest agent has no DHCP address; pass --proxmox-ssh-target for neighbor discovery")
-        address = discover_qemu_agent_address(args.proxmox_ssh_target, str(handoff["vm_id"]), args.apply)
+    address = talos_address(handoff["dhcp_address"], args.proxmox_ssh_target, str(handoff["vm_id"]), args.apply)
     if args.verify_maintenance_api:
         run(["talosctl", "--nodes", address, "version", "--insecure"], args.apply)
         return 0
@@ -297,6 +310,7 @@ def main() -> int:
     )
     run(["talosctl", "apply-config", "--insecure", "--nodes", address, "--file", str(machine_config)], args.apply)
     if args.apply:
+        address = verify_talos_address(address, handoff["dhcp_address"], args.proxmox_ssh_target, str(handoff["vm_id"]), True)
         wait_for_talos_api(address)
     if not args.join_machine_config:
         retry_bootstrap(["talosctl", "--talosconfig", str(talosconfig), "--endpoints", address, "--nodes", address, "bootstrap"], args.apply)
