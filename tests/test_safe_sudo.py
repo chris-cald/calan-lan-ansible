@@ -47,7 +47,7 @@ def test_talos_template_qm_capabilities_are_fixed_and_narrow() -> None:
     assert "qm-guest-agent-network)" in dispatcher
     assert 'exec "$QM" agent "$1" network-get-interfaces' in dispatcher
     assert "qm-read-serial)" in dispatcher
-    assert 'UNIX-CONNECT="/var/run/qemu-server/$1.serial0"' in dispatcher
+    assert 'UNIX-CONNECT:/var/run/qemu-server/$1.serial0' in dispatcher
     assert '"$rc" -eq 124' in dispatcher
     template = read("talos/vgpu-extension/template.py")
     assert '"pvesh-get", "/cluster/nextid"' in template
