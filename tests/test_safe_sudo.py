@@ -38,6 +38,9 @@ def test_talos_template_qm_capabilities_are_fixed_and_narrow() -> None:
     assert "qm-set-talos-installer)" in dispatcher
     assert "qm-set-talos-disk-boot)" in dispatcher
     assert 'exec "$QM" set "$1" --boot "order=scsi0;ide2"' in dispatcher
+    assert "qm-cold-reboot)" in dispatcher
+    assert '"$QM" stop "$1" --overrule-shutdown 1 --timeout 30' in dispatcher
+    assert 'exec "$QM" start "$1"' in dispatcher
     assert "qm-template)" in dispatcher
     assert "qm-verify-talos-template)" in dispatcher
     assert '"$config" == *"scsihw: virtio-scsi-pci"*' in dispatcher

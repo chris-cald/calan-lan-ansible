@@ -67,6 +67,8 @@ class VgpuE2ERunbookTests(unittest.TestCase):
         self.assertIn("NetBox resolution failed (%s); using protected local inventory", content)
         self.assertIn('-var="vgpu_test_node_name=$PROXMOX_VGPU_NODE"', content)
         self.assertNotIn("sudo -n journalctl", content)
+        self.assertIn("safe_sudo_remote qm-cold-reboot \"$VGPU_VM_ID\"", content)
+        self.assertNotIn("qm stop '$VGPU_VM_ID'; qm wait '$VGPU_VM_ID'; qm start '$VGPU_VM_ID'", content)
 
     def test_target_selection_scopes_every_mutation_to_one_host(self) -> None:
         content = SCRIPT.read_text()

@@ -260,6 +260,14 @@ case "$cmd" in
     exec "$QM" set "$1" --boot "order=scsi0;ide2"
     ;;
 
+  qm-cold-reboot)
+    QM="$(first_executable /usr/sbin/qm /usr/bin/qm)" || die "qm not found"
+    [[ "$#" -eq 1 && "$1" =~ ^[1-9][0-9]*$ ]] || die "qm-cold-reboot requires one VM ID"
+    "$QM" stop "$1" --overrule-shutdown 1 --timeout 30 || true
+    "$QM" wait "$1"
+    exec "$QM" start "$1"
+    ;;
+
   qm-set-talos-installer)
     QM="$(first_executable /usr/sbin/qm /usr/bin/qm)" || die "qm not found"
     [[ "$#" -eq 2 ]] || die "qm-set-talos-installer requires VM ID and ISO name"
