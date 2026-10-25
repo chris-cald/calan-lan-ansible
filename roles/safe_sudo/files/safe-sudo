@@ -201,6 +201,7 @@ case "$cmd" in
     [[ "$#" -eq 1 && "$1" =~ ^[1-9][0-9]*$ ]] || die "qm-capture-serial-boot requires one VM ID"
     "$QM" stop "$1" --overrule-shutdown 1 --timeout 30 || true
     "$QM" wait "$1"
+    "$QM" set "$1" --serial0 socket --vga serial0
     ( sleep 2; "$QM" start "$1" ) &
     for attempt in {1..10}; do
       set +e
