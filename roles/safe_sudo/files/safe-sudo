@@ -201,11 +201,15 @@ case "$cmd" in
     "$QM" stop "$1" --overrule-shutdown 1 --timeout 30 || true
     "$QM" wait "$1"
     ( sleep 2; "$QM" start "$1" ) &
-    set +e
-    "$TIMEOUT" 60 "$QM" terminal "$1"
-    rc=$?
-    set -e
-    [[ "$rc" -eq 0 || "$rc" -eq 124 ]] || exit "$rc"
+    for attempt in {1..10}; do
+      set +e
+      "$TIMEOUT" 7 "$QM" terminal "$1"
+      rc=$?
+      set -e
+      [[ "$rc" -eq 0 || "$rc" -eq 124 ]] && exit 0
+      sleep 1
+    done
+    exit "$rc"
     ;;
 
   qm-create-talos-template)

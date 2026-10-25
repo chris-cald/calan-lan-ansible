@@ -52,6 +52,7 @@ def test_talos_template_qm_capabilities_are_fixed_and_narrow() -> None:
     assert "qm-capture-serial-boot)" in dispatcher
     assert '"$QM" stop "$1" --overrule-shutdown 1 --timeout 30' in dispatcher
     assert '"$QM" terminal "$1"' in dispatcher
+    assert 'for attempt in {1..10}; do' in dispatcher
     template = read("talos/vgpu-extension/template.py")
     assert '"pvesh-get", "/cluster/nextid"' in template
     assert '"qm-nextid"' not in template
