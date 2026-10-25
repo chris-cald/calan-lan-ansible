@@ -71,6 +71,13 @@ class VgpuTalosLifecycleTests(unittest.TestCase):
         module = lifecycle_module()
         self.assertEqual(module.install_disk_args(), ["--install-disk", "/dev/sda"])
 
+    def test_generated_config_enables_the_proxmox_serial_console(self) -> None:
+        module = lifecycle_module()
+        self.assertEqual(
+            module.serial_console_config_patch(),
+            '{"machine":{"install":{"extraKernelArgs":["console=ttyS0,115200n8"]}}}',
+        )
+
     def test_serial_capture_is_private_and_uses_guarded_helper(self) -> None:
         module = lifecycle_module()
         with tempfile.TemporaryDirectory() as directory, mock.patch.object(module, "run", return_value="kernel evidence\n") as run:
