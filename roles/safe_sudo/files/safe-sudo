@@ -221,7 +221,7 @@ case "$cmd" in
     name="$2"
     [[ "$vmid" =~ ^[1-9][0-9]*$ ]] || die "invalid VM ID"
     [[ "$name" =~ ^[A-Za-z0-9._-]+$ ]] || die "invalid VM name"
-    exec "$QM" create "$vmid" --name "$name" --cores 2 --memory 4096 --machine q35 --bios ovmf --agent enabled=1 --serial0 socket --vga serial0 --scsihw virtio-scsi-single
+    exec "$QM" create "$vmid" --name "$name" --cores 2 --memory 4096 --machine q35 --bios ovmf --agent enabled=1 --serial0 socket --vga serial0 --scsihw virtio-scsi-pci
     ;;
 
   qm-set-talos-disk)
@@ -279,7 +279,7 @@ case "$cmd" in
     QM="$(first_executable /usr/sbin/qm /usr/bin/qm)" || die "qm not found"
     [[ "$#" -eq 1 && "$1" =~ ^[1-9][0-9]*$ ]] || die "qm-verify-talos-template requires one VM ID"
     config=$("$QM" config "$1")
-    [[ "$config" == *"template: 1"* && "$config" == *"scsi0:"* && "$config" == *"efidisk0:"* ]] || die "Talos template verification failed"
+    [[ "$config" == *"template: 1"* && "$config" == *"scsi0:"* && "$config" == *"efidisk0:"* && "$config" == *"scsihw: virtio-scsi-pci"* ]] || die "Talos template verification failed"
     ;;
 
   lspci)
