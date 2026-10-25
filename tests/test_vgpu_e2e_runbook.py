@@ -75,6 +75,11 @@ class VgpuE2ERunbookTests(unittest.TestCase):
         self.assertIn('safe_sudo_remote qm-verify-talos-disk-boot "$VGPU_VM_ID"', content)
         self.assertIn("safe_sudo_remote vgpu-host-ready", content)
 
+    def test_runbook_uses_its_checkout_instead_of_a_stale_protected_repo_path(self) -> None:
+        content = SCRIPT.read_text()
+        self.assertIn("REPO=$SCRIPT_DIR", content)
+        self.assertNotIn("REPO=${REPO:-$SCRIPT_DIR}", content)
+
     def test_target_selection_scopes_every_mutation_to_one_host(self) -> None:
         content = SCRIPT.read_text()
         self.assertIn("write_scoped_proxmox_inventory", content)
