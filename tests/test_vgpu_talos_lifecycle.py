@@ -43,6 +43,7 @@ class VgpuTalosLifecycleTests(unittest.TestCase):
         module = lifecycle_module()
         interfaces = '{"result":[{"ip-addresses":[{"ip-address":"127.0.0.1"},{"ip-address":"192.0.2.44"}]}]}'
         self.assertEqual(module.qemu_agent_address(interfaces), "192.0.2.44")
+        self.assertEqual(module.qemu_agent_address('[{"ip-addresses":[{"ip-address":"192.0.2.45"}]}]'), "192.0.2.45")
         with self.assertRaises(ValueError):
             module.qemu_agent_address('{"result":[{"ip-addresses":[{"ip-address":"192.0.2.44"},{"ip-address":"192.0.2.45"}]}]}')
 

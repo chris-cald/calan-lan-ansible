@@ -79,7 +79,7 @@ def wait_for_talos_api(address: str, timeout: int = 300) -> None:
 def qemu_agent_address(interfaces: str) -> str:
     """Return the sole usable IPv4 address reported by QEMU guest agent JSON."""
     payload = json.loads(interfaces)
-    result = payload.get("result", payload)
+    result = payload.get("result", payload) if isinstance(payload, dict) else payload
     if not isinstance(result, list):
         raise ValueError("QEMU guest agent returned an invalid interface list")
     return select_dhcp_address(
