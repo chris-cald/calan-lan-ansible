@@ -44,7 +44,7 @@ def install_disk_args() -> list[str]:
 
 def serial_console_patch() -> str:
     """Return the installed-disk kernel console patch for Proxmox serial evidence."""
-    return "machine:\n  install:\n    extraKernelArgs:\n      - console=tty0\n      - console=ttyS0,115200\n"
+    return "machine:\n  install:\n    disk: /dev/sda\n    extraKernelArgs:\n      - console=tty0\n      - console=ttyS0,115200\n"
 
 
 def select_dhcp_address(address_groups: list[list[str]]) -> str:
