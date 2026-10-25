@@ -37,6 +37,11 @@ RECORD_KEYS = (
 )
 
 
+def install_disk_args() -> list[str]:
+    """Return the fixed disk selected by the disposable Proxmox Talos VM."""
+    return ["--install-disk", "/dev/sda"]
+
+
 def serial_console_patch() -> str:
     """Return the installed-disk kernel console patch for Proxmox serial evidence."""
     return "machine:\n  install:\n    extraKernelArgs:\n      - console=tty0\n      - console=ttyS0,115200\n"
@@ -304,7 +309,7 @@ def main() -> int:
             [
                 "talosctl", "gen", "config", args.cluster_name, f"https://{address}:6443",
                 "--with-secrets", str(secrets), "--install-image", install_image,
-                "--talos-version", talos_version, "--output", str(talos_directory), "--force",
+                *install_disk_args(), "--talos-version", talos_version, "--output", str(talos_directory), "--force",
             ],
             args.apply,
         )

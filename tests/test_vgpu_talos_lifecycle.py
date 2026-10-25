@@ -61,6 +61,10 @@ class VgpuTalosLifecycleTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "changed"):
                 module.verify_talos_address("192.0.2.44", "192.0.2.43", "pve.example", "100", True)
 
+    def test_generated_config_names_the_scsi_install_disk(self) -> None:
+        module = lifecycle_module()
+        self.assertEqual(module.install_disk_args(), ["--install-disk", "/dev/sda"])
+
     def test_serial_console_patch_configures_installed_disk_kernel_output(self) -> None:
         module = lifecycle_module()
         self.assertEqual(
