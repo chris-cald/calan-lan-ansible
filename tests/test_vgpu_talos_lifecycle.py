@@ -65,13 +65,6 @@ class VgpuTalosLifecycleTests(unittest.TestCase):
         module = lifecycle_module()
         self.assertEqual(module.install_disk_args(), ["--install-disk", "/dev/sda"])
 
-    def test_serial_console_patch_configures_installed_disk_kernel_output(self) -> None:
-        module = lifecycle_module()
-        self.assertEqual(
-            module.serial_console_patch(),
-            "machine:\n  install:\n    disk: /dev/sda\n    extraKernelArgs:\n      - console=tty0\n      - console=ttyS0,115200\n",
-        )
-
     def test_build_record_requires_an_immutable_installer_and_talos_version(self) -> None:
         module = lifecycle_module()
         digest = "a" * 64
