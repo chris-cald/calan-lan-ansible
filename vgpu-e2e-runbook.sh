@@ -224,7 +224,7 @@ select_proxmox_target() {
     PROXMOX_SSH_TARGET=$(jq -r --arg host "$candidate" '._meta.hostvars[$host].ansible_host | select(type == "string" and length > 0) // $host' <<<"$inventory_json")
     PROXMOX_SSH_TARGET=${PROXMOX_SSH_TARGET%%/*}
     [[ "$PROXMOX_SSH_TARGET" =~ ^[A-Za-z0-9][A-Za-z0-9.:-]*$ ]] || fail "NetBox returned unsafe Proxmox connection data."
-    PROXMOX_VGPU_NODE=$(ssh "$PROXMOX_SSH_TARGET" hostname -s)
+    PROXMOX_VGPU_NODE=$(safe_sudo_value host-shortname)
     [[ "$PROXMOX_VGPU_NODE" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ ]] || fail "Could not discover the selected Proxmox node name."
     write_scoped_proxmox_inventory "$candidate" "$inventory_json"
     PROXMOX_VGPU_INVENTORY=$SCOPED_PROXMOX_VGPU_INVENTORY
@@ -391,7 +391,7 @@ warn_unvalidated_host_compatibility() {
   local artifact kernel manager_version
   artifact=$(yaml_scalar "$PROXMOX_VGPU_HOST_VARS" proxmox_vgpu_host_manager_path)
   manager_version=$(manager_version_from_artifact "$artifact")
-  kernel=$(ssh "$PROXMOX_SSH_TARGET" 'uname -r')
+  kernel=$(safe_sudo_value host-kernel-release)
   [[ "$kernel" =~ ^[[:alnum:]._-]+$ ]] || fail "Could not discover a valid Proxmox kernel version from $PROXMOX_SSH_TARGET"
 
   case "$kernel:$manager_version" in
@@ -406,14 +406,14 @@ warn_unvalidated_host_compatibility() {
 
 discover_proxmox_version() {
   local version
-  version=$(ssh "$PROXMOX_SSH_TARGET" 'pveversion' | head -n 1)
+  version=$(safe_sudo_value host-pve-version | head -n 1)
   [[ -n "$version" ]] || fail "Could not discover the Proxmox version from $PROXMOX_SSH_TARGET"
   printf '%s' "$version"
 }
 
 discover_pve_node() {
   local node
-  node=$(ssh "$PROXMOX_SSH_TARGET" 'hostname -s')
+  node=$(safe_sudo_value host-shortname)
   [[ "$node" =~ ^[[:alnum:]_.-]+$ ]] || fail "Could not discover a valid Proxmox node name from $PROXMOX_SSH_TARGET"
   printf '%s' "$node"
 }
@@ -505,11 +505,11 @@ EOF
 
 discover_mdev_inputs() {
   local candidates types parent
-  capture ssh "$PROXMOX_SSH_TARGET" 'test -d /sys/class/mdev_bus && find /sys/class/mdev_bus -mindepth 1 -maxdepth 1 -type l -printf "%f\n" || true'
+  safe_sudo_capture mdevctl-list-parents
   candidates=''
   while IFS= read -r parent; do
     [[ "$parent" =~ ^[[:xdigit:]]{4}:[[:xdigit:]]{2}:[[:xdigit:]]{2}\.[[:xdigit:]]$ ]] || continue
-    capture ssh "$PROXMOX_SSH_TARGET" "lspci -nns '$parent'"
+    safe_sudo_capture lspci-numeric "$parent"
     [[ "$CAPTURED_OUTPUT" == *'[10de:'* ]] && candidates+="$parent"$'\n'
   done <<< "$CAPTURED_OUTPUT"
   candidates=$(printf '%s' "$candidates" | sed '/^$/d' | sort -u)
@@ -520,7 +520,7 @@ discover_mdev_inputs() {
     printf 'Multiple NVIDIA mdev parents found:\n%s\n' "$candidates" >&2
     DISCOVERED_MDEV_PARENT=$(prompt_pattern 'Mediated-device parent PCI address' '^[[:xdigit:].:]+$')
   fi
-  capture ssh "$PROXMOX_SSH_TARGET" "mdevctl types --parent '$DISCOVERED_MDEV_PARENT'"
+  safe_sudo_capture mdevctl-types "$DISCOVERED_MDEV_PARENT"
   types=$(printf '%s\n' "$CAPTURED_OUTPUT" | sed -nE 's/^[[:space:]]*(nvidia-[[:alnum:]_.-]+)[[:space:]]*$/\1/p' | sort -u)
   if [[ -n "$types" && "$types" != *$'\n'* ]]; then
     DISCOVERED_MDEV_TYPE=$types
@@ -540,7 +540,7 @@ discover_mdev_inputs() {
       DISCOVERED_MDEV_TYPE=$(prompt_numbered_choice 'Mediated-device profile type' "$types")
     fi
   fi
-  capture ssh "$PROXMOX_SSH_TARGET" "lspci -nns '$DISCOVERED_MDEV_PARENT'"
+  safe_sudo_capture lspci-numeric "$DISCOVERED_MDEV_PARENT"
   DISCOVERED_GPU_MODEL=$CAPTURED_OUTPUT
   [[ -n "$DISCOVERED_GPU_MODEL" ]] || fail "Could not discover the GPU model for $DISCOVERED_MDEV_PARENT"
   printf 'Discovered GPU: %s\nDiscovered vGPU parent: %s\nDiscovered vGPU profile: %s\n' "$DISCOVERED_GPU_MODEL" "$DISCOVERED_MDEV_PARENT" "$DISCOVERED_MDEV_TYPE"
@@ -693,7 +693,22 @@ run() {
 safe_sudo_remote() {
   local command
   printf -v command '%q ' sudo -n /usr/local/sbin/safe-sudo "$@"
-  run ssh "$PROXMOX_SSH_TARGET" "$command"
+  printf '+ safe-sudo %q\n' "$1"
+  ssh "$PROXMOX_SSH_TARGET" "$command"
+}
+
+safe_sudo_capture() {
+  local command
+  printf -v command '%q ' sudo -n /usr/local/sbin/safe-sudo "$@"
+  printf '+ safe-sudo %q\n' "$1"
+  CAPTURED_OUTPUT=$(ssh "$PROXMOX_SSH_TARGET" "$command")
+  [[ -z "$CAPTURED_OUTPUT" ]] || printf '%s\n' "$CAPTURED_OUTPUT"
+}
+
+safe_sudo_value() {
+  local command
+  printf -v command '%q ' sudo -n /usr/local/sbin/safe-sudo "$@"
+  ssh "$PROXMOX_SSH_TARGET" "$command"
 }
 
 verify_ansible_connectivity() {
@@ -919,7 +934,7 @@ VGPU_TEST_VM_ID=$(tr -d '[:space:]' < "$VGPU_TEST_VM_ID_FILE")
 
 header "validate Proxmox mediated-device profile"
 printf 'Proxmox VM will own the selected mediated device; persistent mdevctl definitions are not used for one-slot profiles.\n'
-run ssh "$PROXMOX_SSH_TARGET" 'systemctl is-active nvidia-vgpud nvidia-vgpu-mgr; mdevctl types'
+safe_sudo_remote vgpu-host-ready
 record_layer mdev-profile-validation mdevctl-types mdev-cleanup immutable-talos-build
 
 header "plan disposable vGPU VM"
@@ -932,6 +947,7 @@ run tofu -chdir="$REPO/tofu/vgpu-test" show "$VGPU_TOFU_PLAN"
 header "create disposable vGPU VM"
 confirm_mutation 'Create and start the disposable Proxmox VM without a mediated device?'
 run tofu -chdir="$REPO/tofu/vgpu-test" apply -input=false -state="$VGPU_TOFU_STATE" "$VGPU_TOFU_PLAN"
+safe_sudo_remote qm-verify-talos-vm "$VGPU_TEST_VM_ID"
 run tofu -chdir="$REPO/tofu/vgpu-test" output -state="$VGPU_TOFU_STATE" vgpu_test
 
 header "verify clean Talos installer maintenance API"
@@ -980,6 +996,7 @@ export KUBECONFIG TALOSCONFIG TALOS_ENDPOINT TALOS_NODE K8S_NODE
 
 header "verify Talos installed-disk boot before vGPU attachment"
 safe_sudo_remote qm-cold-reboot "$VGPU_VM_ID"
+safe_sudo_remote qm-verify-talos-disk-boot "$VGPU_VM_ID"
 run python3 talos/vgpu-extension/provision.py \
   --tofu-state "$VGPU_TOFU_STATE" \
   --run-directory "$VGPU_RUN_DIRECTORY" \

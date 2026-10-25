@@ -170,10 +170,67 @@ case "$cmd" in
     exec "$PVESH" get "$endpoint"
     ;;
 
+  host-shortname)
+    [[ "$#" -eq 0 ]] || die "host-shortname accepts no arguments"
+    exec hostname -s
+    ;;
+
+  host-kernel-release)
+    [[ "$#" -eq 0 ]] || die "host-kernel-release accepts no arguments"
+    exec uname -r
+    ;;
+
+  host-pve-version)
+    PVEVERSION="$(first_executable /usr/bin/pveversion /usr/sbin/pveversion)" || die "pveversion not found"
+    [[ "$#" -eq 0 ]] || die "host-pve-version accepts no arguments"
+    exec "$PVEVERSION"
+    ;;
+
+  mdevctl-list-parents)
+    [[ "$#" -eq 0 ]] || die "mdevctl-list-parents accepts no arguments"
+    for parent_path in /sys/class/mdev_bus/*; do
+      [[ -L "$parent_path" ]] && printf '%s\n' "${parent_path##*/}"
+    done
+    ;;
+
+  mdevctl-types)
+    MDEVCTL="$(first_executable /usr/bin/mdevctl /usr/sbin/mdevctl)" || die "mdevctl not found"
+    [[ "$#" -eq 1 && "$1" =~ ^[[:xdigit:]]{4}:[[:xdigit:]]{2}:[[:xdigit:]]{2}\.[[:xdigit:]]$ ]] || die "mdevctl-types requires one PCI parent"
+    exec "$MDEVCTL" types --parent "$1"
+    ;;
+
+  lspci-numeric)
+    LSPCI="$(first_executable /usr/bin/lspci /usr/sbin/lspci)" || die "lspci not found"
+    [[ "$#" -eq 1 && "$1" =~ ^[[:xdigit:]]{4}:[[:xdigit:]]{2}:[[:xdigit:]]{2}\.[[:xdigit:]]$ ]] || die "lspci-numeric requires one PCI address"
+    exec "$LSPCI" -nns "$1"
+    ;;
+
+  vgpu-host-ready)
+    SYSTEMCTL="$(first_executable /usr/bin/systemctl /bin/systemctl)" || die "systemctl not found"
+    MDEVCTL="$(first_executable /usr/bin/mdevctl /usr/sbin/mdevctl)" || die "mdevctl not found"
+    [[ "$#" -eq 0 ]] || die "vgpu-host-ready accepts no arguments"
+    "$SYSTEMCTL" is-active nvidia-vgpud nvidia-vgpu-mgr
+    exec "$MDEVCTL" types
+    ;;
+
   qm-get-config)
     QM="$(first_executable /usr/sbin/qm /usr/bin/qm)" || die "qm not found"
     [[ "$#" -eq 1 && "$1" =~ ^[1-9][0-9]*$ ]] || die "qm-get-config requires one VM ID"
     exec "$QM" config "$1"
+    ;;
+
+  qm-verify-talos-vm)
+    QM="$(first_executable /usr/sbin/qm /usr/bin/qm)" || die "qm not found"
+    [[ "$#" -eq 1 && "$1" =~ ^[1-9][0-9]*$ ]] || die "qm-verify-talos-vm requires one VM ID"
+    config=$("$QM" config "$1")
+    [[ "$config" == *"bios: ovmf"* && "$config" == *"cores: 2"* && "$config" == *"cpu: host"* && "$config" == *"memory: 4096"* && "$config" == *"agent: enabled=1"* && "$config" == *"efidisk0:"* && "$config" == *"scsi0:"* && "$config" == *"scsihw: virtio-scsi-pci"* && "$config" == *"serial0: socket"* && "$config" == *"vga: serial0"* ]] || die "Talos VM hardware verification failed"
+    ;;
+
+  qm-verify-talos-disk-boot)
+    QM="$(first_executable /usr/sbin/qm /usr/bin/qm)" || die "qm not found"
+    [[ "$#" -eq 1 && "$1" =~ ^[1-9][0-9]*$ ]] || die "qm-verify-talos-disk-boot requires one VM ID"
+    config=$("$QM" config "$1")
+    [[ "$config" == *"boot: order=scsi0;ide2"* ]] || die "Talos disk boot verification failed"
     ;;
 
   qm-guest-agent-network)

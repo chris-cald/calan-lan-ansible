@@ -48,8 +48,20 @@ def test_talos_template_qm_capabilities_are_fixed_and_narrow() -> None:
     assert 'exec "$QM" create "$vmid" --name "$name" --cores 2 --memory 4096 --machine q35 --bios ovmf --agent enabled=1 --serial0 socket --vga serial0 --scsihw virtio-scsi-pci' in dispatcher
     assert "qm-get-config)" in dispatcher
     assert 'exec "$QM" config "$1"' in dispatcher
+    assert "qm-verify-talos-vm)" in dispatcher
+    assert '"$config" == *"bios: ovmf"*' in dispatcher
+    assert '"$config" == *"memory: 4096"*' in dispatcher
+    assert "qm-verify-talos-disk-boot)" in dispatcher
+    assert '"$config" == *"boot: order=scsi0;ide2"*' in dispatcher
     assert "qm-guest-agent-network)" in dispatcher
     assert 'exec "$QM" agent "$1" network-get-interfaces' in dispatcher
+    assert "host-shortname)" in dispatcher
+    assert "host-kernel-release)" in dispatcher
+    assert "host-pve-version)" in dispatcher
+    assert "mdevctl-list-parents)" in dispatcher
+    assert "mdevctl-types)" in dispatcher
+    assert "lspci-numeric)" in dispatcher
+    assert "vgpu-host-ready)" in dispatcher
     assert "qm-read-serial)" in dispatcher
     assert 'UNIX-CONNECT:/var/run/qemu-server/$1.serial0' in dispatcher
     assert '"$rc" -eq 124' in dispatcher

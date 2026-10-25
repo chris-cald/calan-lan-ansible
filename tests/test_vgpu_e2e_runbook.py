@@ -34,10 +34,10 @@ class VgpuE2ERunbookTests(unittest.TestCase):
         self.assertIn("discover_dkms_version", content)
         self.assertIn("dkms status -m nvidia", content)
         self.assertIn("discover_mdev_inputs", content)
-        self.assertIn("find /sys/class/mdev_bus", content)
-        self.assertNotIn("for path in /sys/class/mdev_bus/*", content)
+        self.assertIn("safe_sudo_capture mdevctl-list-parents", content)
+        self.assertIn("safe_sudo_capture lspci-numeric \"$parent\"", content)
         self.assertIn("No NVIDIA mediated-device parent is exposed", content)
-        self.assertIn("capture ssh \"$PROXMOX_SSH_TARGET\" \"mdevctl types --parent '$DISCOVERED_MDEV_PARENT'\"", content)
+        self.assertIn("safe_sudo_capture mdevctl-types \"$DISCOVERED_MDEV_PARENT\"", content)
         self.assertNotIn("mdevctl types --parent '$DISCOVERED_MDEV_PARENT' | sed", content)
         self.assertNotIn("mapfile", content)
         self.assertIn("driver_branch_from_artifact", content)
@@ -69,6 +69,11 @@ class VgpuE2ERunbookTests(unittest.TestCase):
         self.assertNotIn("sudo -n journalctl", content)
         self.assertIn("safe_sudo_remote qm-cold-reboot \"$VGPU_VM_ID\"", content)
         self.assertNotIn("qm stop '$VGPU_VM_ID'; qm wait '$VGPU_VM_ID'; qm start '$VGPU_VM_ID'", content)
+        self.assertNotIn('run ssh "$PROXMOX_SSH_TARGET"', content)
+        self.assertNotIn('capture ssh "$PROXMOX_SSH_TARGET"', content)
+        self.assertIn('safe_sudo_remote qm-verify-talos-vm "$VGPU_TEST_VM_ID"', content)
+        self.assertIn('safe_sudo_remote qm-verify-talos-disk-boot "$VGPU_VM_ID"', content)
+        self.assertIn("safe_sudo_remote vgpu-host-ready", content)
 
     def test_target_selection_scopes_every_mutation_to_one_host(self) -> None:
         content = SCRIPT.read_text()
@@ -160,12 +165,12 @@ class VgpuE2ERunbookTests(unittest.TestCase):
                 '#!/usr/bin/env bash\nprintf "ssh %s\\n" "$*" >> "$VGPU_FAKE_LOG"\n'
                 'case "$*" in\n'
                 '  *"dkms status -m nvidia"*) echo "nvidia/570.148.06, 6.8.0-1-pve, x86_64: installed" ;;\n'
-                '  *"/sys/class/mdev_bus"*) [[ "${VGPU_FAKE_NO_MDEV:-0}" == 1 ]] || echo "0000:01:00.0" ;;\n'
-                '  *"mdevctl types --parent"*) if [[ -n "${VGPU_FAKE_PROFILES:-}" ]]; then IFS=, read -r -a profiles <<< "$VGPU_FAKE_PROFILES"; for profile in "${profiles[@]}"; do printf "  %s\\n    Name: Test %s\\n    Available instances: 1\\n" "$profile" "$profile"; done; elif [[ "${VGPU_FAKE_MULTI_MDEV:-0}" == 1 ]]; then printf "  nvidia-123\\n    Name: Test 1Q\\n    Available instances: 2\\n  nvidia-230\\n    Name: Test 2Q\\n    Available instances: 1\\n"; else echo "  nvidia-123"; fi ;;\n'
-                '  *"lspci -nns"*) echo "0000:01:00.0 VGA compatible controller: NVIDIA Corporation Test GPU [10de:1cb3]" ;;\n'
-                '  *"pveversion"*) echo "pve-manager/8.4.1/test" ;;\n'
-                '  *"uname -r"*) echo "7.0.14-19-pve" ;;\n'
-                '  *"hostname -s"*) echo "stub-pve" ;;\n'
+                '  *"safe-sudo host-kernel-release"*) echo "7.0.14-19-pve" ;;\n'
+                '  *"safe-sudo host-pve-version"*) echo "pve-manager/8.4.1/test" ;;\n'
+                '  *"safe-sudo host-shortname"*) echo "stub-pve" ;;\n'
+                '  *"safe-sudo mdevctl-list-parents"*) [[ "${VGPU_FAKE_NO_MDEV:-0}" == 1 ]] || echo "0000:01:00.0" ;;\n'
+                '  *"safe-sudo mdevctl-types"*) if [[ -n "${VGPU_FAKE_PROFILES:-}" ]]; then IFS=, read -r -a profiles <<< "$VGPU_FAKE_PROFILES"; for profile in "${profiles[@]}"; do printf "  %s\\n    Name: Test %s\\n    Available instances: 1\\n" "$profile" "$profile"; done; elif [[ "${VGPU_FAKE_MULTI_MDEV:-0}" == 1 ]]; then printf "  nvidia-123\\n    Name: Test 1Q\\n    Available instances: 2\\n  nvidia-230\\n    Name: Test 2Q\\n    Available instances: 1\\n"; else echo "  nvidia-123"; fi ;;\n'
+                '  *"safe-sudo lspci-numeric"*) echo "0000:01:00.0 VGA compatible controller: NVIDIA Corporation Test GPU [10de:1cb3]" ;;\n'
                 'esac\n',
             )
             self._fake(
@@ -254,7 +259,7 @@ class VgpuE2ERunbookTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
             self.assertIn("WARNING: Unvalidated Proxmox vGPU Manager/kernel pair", result.stderr)
             commands = log.read_text()
-            self.assertIn("uname -r", commands)
+            self.assertIn("safe-sudo host-kernel-release", commands)
             self.assertIn("flux bootstrap git", commands)
             self.assertIn("flux reconcile kustomization vgpu-test", commands)
             self.assertIn("flux reconcile kustomization metallb-config", commands)
@@ -274,8 +279,8 @@ class VgpuE2ERunbookTests(unittest.TestCase):
             self.assertEqual(commands.count("ansible-playbook False"), 1)
             self.assertNotIn("proxmox_vgpu_unlock_apply=true", commands)
             self.assertFalse((temp / "unlock.yml").exists())
-            self.assertIn("mdev_bus", commands)
-            self.assertIn("mdevctl types --parent", commands)
+            self.assertIn("safe-sudo mdevctl-list-parents", commands)
+            self.assertIn("safe-sudo mdevctl-types", commands)
 
             no_provider_env = temp / "runbook-no-provider.env"
             no_provider_env.write_text(
