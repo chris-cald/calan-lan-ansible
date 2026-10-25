@@ -176,6 +176,14 @@ def talos_address(handoff_address: str, ssh_target: str, vm_id: str, apply: bool
     raise ValueError("QEMU guest agent has no DHCP address; pass --proxmox-ssh-target")
 
 
+def capture_serial_boot(ssh_target: str, vm_id: str, evidence: Path, apply: bool) -> None:
+    """Capture bounded post-config serial evidence through the guarded helper."""
+    output = run(["ssh", ssh_target, "sudo", "-n", SAFE_SUDO, "qm-capture-serial-boot", vm_id], apply)
+    if apply:
+        evidence.write_text(output)
+        evidence.chmod(0o600)
+
+
 def verify_talos_address(address: str, handoff_address: str, ssh_target: str, vm_id: str, apply: bool) -> str:
     """Fail closed if post-config QEMU guest-agent discovery changed the endpoint."""
     current = talos_address(handoff_address, ssh_target, vm_id, apply)
@@ -313,6 +321,7 @@ def main() -> int:
         args.apply,
     )
     run(["talosctl", "apply-config", "--insecure", "--nodes", address, "--file", str(machine_config)], args.apply)
+    capture_serial_boot(args.proxmox_ssh_target, str(handoff["vm_id"]), talos_directory / "post-config-serial.txt", args.apply)
     if args.apply:
         address = verify_talos_address(address, handoff["dhcp_address"], args.proxmox_ssh_target, str(handoff["vm_id"]), True)
         wait_for_talos_api(address)

@@ -65,6 +65,18 @@ class VgpuTalosLifecycleTests(unittest.TestCase):
         module = lifecycle_module()
         self.assertEqual(module.install_disk_args(), ["--install-disk", "/dev/sda"])
 
+    def test_serial_capture_is_private_and_uses_guarded_helper(self) -> None:
+        module = lifecycle_module()
+        with tempfile.TemporaryDirectory() as directory, mock.patch.object(module, "run", return_value="kernel evidence\n") as run:
+            evidence = Path(directory) / "serial.txt"
+            module.capture_serial_boot("pve.example", "100", evidence, True)
+            self.assertEqual(evidence.read_text(), "kernel evidence\n")
+            self.assertEqual(stat.S_IMODE(evidence.stat().st_mode), 0o600)
+        run.assert_called_once_with(
+            ["ssh", "pve.example", "sudo", "-n", module.SAFE_SUDO, "qm-capture-serial-boot", "100"],
+            True,
+        )
+
     def test_build_record_requires_an_immutable_installer_and_talos_version(self) -> None:
         module = lifecycle_module()
         digest = "a" * 64
