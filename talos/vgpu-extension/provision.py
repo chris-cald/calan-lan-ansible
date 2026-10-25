@@ -37,6 +37,11 @@ RECORD_KEYS = (
 )
 
 
+def serial_console_patch() -> str:
+    """Return the installed-disk kernel console patch for Proxmox serial evidence."""
+    return "machine:\n  install:\n    extraKernelArgs:\n      - console=tty0\n      - console=ttyS0,115200\n"
+
+
 def select_dhcp_address(address_groups: list[list[str]]) -> str:
     """Return the only usable IPv4 address reported by the QEMU guest agent."""
     candidates: set[str] = set()
@@ -303,6 +308,17 @@ def main() -> int:
             ],
             args.apply,
         )
+        patch = talos_directory / "serial-console.yaml"
+        patched_machine_config = talos_directory / "controlplane.serial.yaml"
+        if args.apply:
+            patch.write_text(serial_console_patch())
+            patch.chmod(0o600)
+        run(
+            ["talosctl", "machineconfig", "patch", str(machine_config), "--patch", f"@{patch}", "--output", str(patched_machine_config)],
+            args.apply,
+        )
+        if args.apply:
+            patched_machine_config.replace(machine_config)
 
     run(
         ["ssh", args.proxmox_ssh_target, "sudo", "-n", SAFE_SUDO, "qm-set-talos-disk-boot", str(handoff["vm_id"])],

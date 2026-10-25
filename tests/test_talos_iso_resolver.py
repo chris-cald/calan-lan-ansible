@@ -19,10 +19,11 @@ def module():
 
 
 class TalosIsoResolverTests(unittest.TestCase):
-    def test_factory_url_uses_qemu_guest_agent_schematic(self) -> None:
+    def test_factory_url_uses_qemu_agent_serial_console_schematic(self) -> None:
         value = module()
         url = value.factory_iso_url("v1.14.4")
-        self.assertIn(value.QEMU_AGENT_SCHEMATIC, url)
+        self.assertEqual(value.QEMU_AGENT_SERIAL_SCHEMATIC, "18f97ad95b3a8f71048b7500756d65413db4bfdbe38dc71ccc1415770af06a33")
+        self.assertIn(value.QEMU_AGENT_SERIAL_SCHEMATIC, url)
         self.assertTrue(url.endswith("/metal-amd64.iso"))
 
     def test_explicit_file_is_copied_and_recorded(self) -> None:

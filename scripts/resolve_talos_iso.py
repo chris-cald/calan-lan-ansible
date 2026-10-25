@@ -13,7 +13,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 LATEST_URL = "https://api.github.com/repos/siderolabs/talos/releases/latest"
-QEMU_AGENT_SCHEMATIC = "ce4c980550dd2ab1b17bbf2b08801c7eb59418eafe8f279833297925d67c7515"
+# Image Factory schematic: qemu guest agent plus both local and Proxmox serial consoles.
+QEMU_AGENT_SERIAL_SCHEMATIC = "18f97ad95b3a8f71048b7500756d65413db4bfdbe38dc71ccc1415770af06a33"
 
 
 def protected(path: Path, name: str) -> None:
@@ -22,7 +23,7 @@ def protected(path: Path, name: str) -> None:
 
 
 def factory_iso_url(version: str) -> str:
-    return f"https://factory.talos.dev/image/{QEMU_AGENT_SCHEMATIC}/{version}/metal-amd64.iso"
+    return f"https://factory.talos.dev/image/{QEMU_AGENT_SERIAL_SCHEMATIC}/{version}/metal-amd64.iso"
 
 
 def resolve(output: Path, source: Path | None, version: str | None, fetch) -> dict[str, str]:

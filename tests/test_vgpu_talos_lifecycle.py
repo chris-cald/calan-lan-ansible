@@ -61,6 +61,13 @@ class VgpuTalosLifecycleTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "changed"):
                 module.verify_talos_address("192.0.2.44", "192.0.2.43", "pve.example", "100", True)
 
+    def test_serial_console_patch_configures_installed_disk_kernel_output(self) -> None:
+        module = lifecycle_module()
+        self.assertEqual(
+            module.serial_console_patch(),
+            "machine:\n  install:\n    extraKernelArgs:\n      - console=tty0\n      - console=ttyS0,115200\n",
+        )
+
     def test_build_record_requires_an_immutable_installer_and_talos_version(self) -> None:
         module = lifecycle_module()
         digest = "a" * 64
