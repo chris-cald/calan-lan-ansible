@@ -194,6 +194,20 @@ case "$cmd" in
     [[ "$rc" -eq 0 || "$rc" -eq 124 ]] || exit "$rc"
     ;;
 
+  qm-capture-serial-boot)
+    QM="$(first_executable /usr/sbin/qm /usr/bin/qm)" || die "qm not found"
+    TIMEOUT="$(first_executable /usr/bin/timeout /bin/timeout)" || die "timeout not found"
+    [[ "$#" -eq 1 && "$1" =~ ^[1-9][0-9]*$ ]] || die "qm-capture-serial-boot requires one VM ID"
+    "$QM" stop "$1" --overrule-shutdown 1 --timeout 30 || true
+    "$QM" wait "$1"
+    ( sleep 2; "$QM" start "$1" ) &
+    set +e
+    "$TIMEOUT" 60 "$QM" terminal "$1"
+    rc=$?
+    set -e
+    [[ "$rc" -eq 0 || "$rc" -eq 124 ]] || exit "$rc"
+    ;;
+
   qm-create-talos-template)
     QM="$(first_executable /usr/sbin/qm /usr/bin/qm)" || die "qm not found"
     [[ "$#" -eq 2 ]] || die "qm-create-talos-template requires VM ID and name"
