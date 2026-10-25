@@ -182,6 +182,18 @@ case "$cmd" in
     exec "$QM" agent "$1" network-get-interfaces
     ;;
 
+  qm-read-serial)
+    TIMEOUT="$(first_executable /usr/bin/timeout /bin/timeout)" || die "timeout not found"
+    SOCAT="$(first_executable /usr/bin/socat /bin/socat)" || die "socat not found"
+    [[ "$#" -eq 1 && "$1" =~ ^[1-9][0-9]*$ ]] || die "qm-read-serial requires one VM ID"
+    [[ -S "/var/run/qemu-server/$1.serial0" ]] || die "QEMU serial socket is absent"
+    set +e
+    "$TIMEOUT" 15 "$SOCAT" - UNIX-CONNECT="/var/run/qemu-server/$1.serial0"
+    rc=$?
+    set -e
+    [[ "$rc" -eq 0 || "$rc" -eq 124 ]] || exit "$rc"
+    ;;
+
   qm-create-talos-template)
     QM="$(first_executable /usr/sbin/qm /usr/bin/qm)" || die "qm not found"
     [[ "$#" -eq 2 ]] || die "qm-create-talos-template requires VM ID and name"
