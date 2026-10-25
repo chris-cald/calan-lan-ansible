@@ -42,10 +42,6 @@ def install_disk_args() -> list[str]:
     return ["--install-disk", "/dev/sda"]
 
 
-def serial_console_config_patch() -> str:
-    """Keep installed Talos kernel output on the configured Proxmox serial port."""
-    return '{"machine":{"install":{"extraKernelArgs":["console=ttyS0,115200n8"]}}}'
-
 
 def select_dhcp_address(address_groups: list[list[str]]) -> str:
     """Return the only usable IPv4 address reported by the QEMU guest agent."""
@@ -344,8 +340,7 @@ def main() -> int:
             [
                 "talosctl", "gen", "config", args.cluster_name, f"https://{address}:6443",
                 "--with-secrets", str(secrets), "--install-image", install_image,
-                *install_disk_args(), "--config-patch", serial_console_config_patch(),
-                "--talos-version", talos_version, "--output", str(talos_directory), "--force",
+                *install_disk_args(), "--talos-version", talos_version, "--output", str(talos_directory), "--force",
             ],
             args.apply,
         )
