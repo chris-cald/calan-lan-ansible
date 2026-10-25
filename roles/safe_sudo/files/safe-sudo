@@ -201,7 +201,7 @@ case "$cmd" in
     name="$2"
     [[ "$vmid" =~ ^[1-9][0-9]*$ ]] || die "invalid VM ID"
     [[ "$name" =~ ^[A-Za-z0-9._-]+$ ]] || die "invalid VM name"
-    exec "$QM" create "$vmid" --name "$name" --cores 2 --memory 4096 --machine q35 --bios ovmf --agent enabled=1 --scsihw virtio-scsi-single
+    exec "$QM" create "$vmid" --name "$name" --cores 2 --memory 4096 --machine q35 --bios ovmf --agent enabled=1 --serial0 socket --vga serial0 --scsihw virtio-scsi-single
     ;;
 
   qm-set-talos-disk)
