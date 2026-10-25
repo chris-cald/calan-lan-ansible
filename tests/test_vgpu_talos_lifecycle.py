@@ -86,7 +86,7 @@ class VgpuTalosLifecycleTests(unittest.TestCase):
 
     def test_serial_capture_completes_before_applying_machine_config(self) -> None:
         module = lifecycle_module()
-        with mock.patch.object(module, "run") as run, mock.patch.object(module, "capture_serial_boot") as capture:
+        with mock.patch.object(module, "run") as run, mock.patch.object(module, "capture_serial_boot") as capture, mock.patch.object(module, "wait_for_talos_api") as wait:
             module.apply_config_after_serial_preflight(
                 "pve.example", "100", "192.0.2.44", Path("/protected/controlplane.yaml"), Path("/protected/installer-serial.txt"), True
             )
@@ -99,6 +99,7 @@ class VgpuTalosLifecycleTests(unittest.TestCase):
             ],
         )
         capture.assert_called_once_with("pve.example", "100", Path("/protected/installer-serial.txt"), True)
+        wait.assert_called_once_with("192.0.2.44")
 
     def test_post_config_bootstrap_requires_the_generated_talosconfig_to_authenticate(self) -> None:
         module = lifecycle_module()

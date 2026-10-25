@@ -198,6 +198,8 @@ def apply_config_after_serial_preflight(
     run(["ssh", ssh_target, "sudo", "-n", SAFE_SUDO, "qm-set-talos-disk-boot", vm_id], apply)
     run(["ssh", ssh_target, "sudo", "-n", SAFE_SUDO, "qm-verify-talos-disk-boot", vm_id], apply)
     capture_serial_boot(ssh_target, vm_id, serial_evidence, apply)
+    if apply:
+        wait_for_talos_api(address)
     run(["talosctl", "apply-config", "--insecure", "--nodes", address, "--file", str(machine_config)], apply)
 
 
