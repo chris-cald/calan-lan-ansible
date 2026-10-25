@@ -230,7 +230,7 @@ case "$cmd" in
     QM="$(first_executable /usr/sbin/qm /usr/bin/qm)" || die "qm not found"
     [[ "$#" -eq 1 && "$1" =~ ^[1-9][0-9]*$ ]] || die "qm-verify-talos-disk-boot requires one VM ID"
     config=$("$QM" config "$1")
-    [[ "$config" == *"boot: order=scsi0;ide2"* ]] || die "Talos disk boot verification failed"
+    [[ "$config" == *"boot: order=scsi0;ide2"* && "$config" == *"scsihw: virtio-scsi-pci"* ]] || die "Talos disk boot verification failed"
     ;;
 
   qm-guest-agent-network)

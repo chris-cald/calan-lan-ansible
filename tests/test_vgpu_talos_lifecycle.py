@@ -81,6 +81,47 @@ class VgpuTalosLifecycleTests(unittest.TestCase):
         run.assert_called_once_with(
             ["ssh", "pve.example", "sudo", "-n", module.SAFE_SUDO, "qm-capture-serial-boot", "100"],
             True,
+            capture=True,
+        )
+
+    def test_serial_capture_completes_before_applying_machine_config(self) -> None:
+        module = lifecycle_module()
+        with mock.patch.object(module, "run") as run, mock.patch.object(module, "capture_serial_boot") as capture:
+            module.apply_config_after_serial_preflight(
+                "pve.example", "100", "192.0.2.44", Path("/protected/controlplane.yaml"), Path("/protected/installer-serial.txt"), True
+            )
+        self.assertEqual(
+            run.call_args_list,
+            [
+                mock.call(["ssh", "pve.example", "sudo", "-n", module.SAFE_SUDO, "qm-set-talos-disk-boot", "100"], True),
+                mock.call(["ssh", "pve.example", "sudo", "-n", module.SAFE_SUDO, "qm-verify-talos-disk-boot", "100"], True),
+                mock.call(["talosctl", "apply-config", "--insecure", "--nodes", "192.0.2.44", "--file", "/protected/controlplane.yaml"], True),
+            ],
+        )
+        capture.assert_called_once_with("pve.example", "100", Path("/protected/installer-serial.txt"), True)
+
+    def test_post_config_bootstrap_requires_the_generated_talosconfig_to_authenticate(self) -> None:
+        module = lifecycle_module()
+        with mock.patch.object(module, "retry_bootstrap") as retry:
+            module.bootstrap_after_authentication(Path("/protected/talosconfig"), "192.0.2.44", True)
+        self.assertEqual(
+            retry.call_args_list,
+            [
+                mock.call(
+                    [
+                        "talosctl", "--talosconfig", "/protected/talosconfig", "--endpoints", "192.0.2.44",
+                        "--nodes", "192.0.2.44", "version",
+                    ],
+                    True,
+                ),
+                mock.call(
+                    [
+                        "talosctl", "--talosconfig", "/protected/talosconfig", "--endpoints", "192.0.2.44",
+                        "--nodes", "192.0.2.44", "bootstrap",
+                    ],
+                    True,
+                ),
+            ],
         )
 
     def test_build_record_requires_an_immutable_installer_and_talos_version(self) -> None:

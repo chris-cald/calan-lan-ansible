@@ -52,7 +52,7 @@ def test_talos_template_qm_capabilities_are_fixed_and_narrow() -> None:
     assert '"$config" == *"bios: ovmf"*' in dispatcher
     assert '"$config" == *"memory: 4096"*' in dispatcher
     assert "qm-verify-talos-disk-boot)" in dispatcher
-    assert '"$config" == *"boot: order=scsi0;ide2"*' in dispatcher
+    assert '"$config" == *"boot: order=scsi0;ide2"* && "$config" == *"scsihw: virtio-scsi-pci"*' in dispatcher
     assert "qm-guest-agent-network)" in dispatcher
     assert 'exec "$QM" agent "$1" network-get-interfaces' in dispatcher
     assert "host-shortname)" in dispatcher
@@ -75,7 +75,9 @@ def test_talos_template_qm_capabilities_are_fixed_and_narrow() -> None:
     assert '"pvesh-get", "/cluster/nextid"' in template
     assert '"qm-nextid"' not in template
     assert '"qm-set-talos-efi", template_id, args.disk_storage' in template
-    assert '"qm-set-talos-disk-boot", str(handoff["vm_id"])' in read("talos/vgpu-extension/provision.py")
+    provision = read("talos/vgpu-extension/provision.py")
+    assert "apply_config_after_serial_preflight(" in provision
+    assert '"qm-verify-talos-disk-boot", vm_id' in provision
 
 
 def test_deployment_playbook_requires_a_typed_confirmation() -> None:

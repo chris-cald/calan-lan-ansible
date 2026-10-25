@@ -177,11 +177,28 @@ def talos_address(handoff_address: str, ssh_target: str, vm_id: str, apply: bool
 
 
 def capture_serial_boot(ssh_target: str, vm_id: str, evidence: Path, apply: bool) -> None:
-    """Capture bounded post-config serial evidence through the guarded helper."""
-    output = run(["ssh", ssh_target, "sudo", "-n", SAFE_SUDO, "qm-capture-serial-boot", vm_id], apply)
+    """Capture bounded serial evidence through the guarded helper."""
+    output = run(["ssh", ssh_target, "sudo", "-n", SAFE_SUDO, "qm-capture-serial-boot", vm_id], apply, capture=True)
     if apply:
         evidence.write_text(output)
         evidence.chmod(0o600)
+
+
+def bootstrap_after_authentication(talosconfig: Path, address: str, apply: bool) -> None:
+    """Prove generated credentials trust the installed API before bootstrap."""
+    prefix = ["talosctl", "--talosconfig", str(talosconfig), "--endpoints", address, "--nodes", address]
+    retry_bootstrap([*prefix, "version"], apply)
+    retry_bootstrap([*prefix, "bootstrap"], apply)
+
+
+def apply_config_after_serial_preflight(
+    ssh_target: str, vm_id: str, address: str, machine_config: Path, serial_evidence: Path, apply: bool
+) -> None:
+    """Capture installer boot before config triggers an installed-disk reboot."""
+    run(["ssh", ssh_target, "sudo", "-n", SAFE_SUDO, "qm-set-talos-disk-boot", vm_id], apply)
+    run(["ssh", ssh_target, "sudo", "-n", SAFE_SUDO, "qm-verify-talos-disk-boot", vm_id], apply)
+    capture_serial_boot(ssh_target, vm_id, serial_evidence, apply)
+    run(["talosctl", "apply-config", "--insecure", "--nodes", address, "--file", str(machine_config)], apply)
 
 
 def verify_talos_address(address: str, handoff_address: str, ssh_target: str, vm_id: str, apply: bool) -> str:
@@ -324,17 +341,19 @@ def main() -> int:
             ],
             args.apply,
         )
-    run(
-        ["ssh", args.proxmox_ssh_target, "sudo", "-n", SAFE_SUDO, "qm-set-talos-disk-boot", str(handoff["vm_id"])],
+    apply_config_after_serial_preflight(
+        args.proxmox_ssh_target,
+        str(handoff["vm_id"]),
+        address,
+        machine_config,
+        talos_directory / "installer-serial.txt",
         args.apply,
     )
-    run(["talosctl", "apply-config", "--insecure", "--nodes", address, "--file", str(machine_config)], args.apply)
-    capture_serial_boot(args.proxmox_ssh_target, str(handoff["vm_id"]), talos_directory / "post-config-serial.txt", args.apply)
     if args.apply:
         address = verify_talos_address(address, handoff["dhcp_address"], args.proxmox_ssh_target, str(handoff["vm_id"]), True)
         wait_for_talos_api(address)
     if not args.join_machine_config:
-        retry_bootstrap(["talosctl", "--talosconfig", str(talosconfig), "--endpoints", address, "--nodes", address, "bootstrap"], args.apply)
+        bootstrap_after_authentication(talosconfig, address, args.apply)
     run(["talosctl", "--talosconfig", str(talosconfig), "--endpoints", address, "--nodes", address, "health", "--wait-timeout=10m"], args.apply)
     run(["talosctl", "--talosconfig", str(talosconfig), "--endpoints", address, "--nodes", address, "kubeconfig", str(kubeconfig), "--merge=false", "--force"], args.apply)
 
