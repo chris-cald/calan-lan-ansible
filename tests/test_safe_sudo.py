@@ -53,6 +53,7 @@ def test_talos_template_qm_capabilities_are_fixed_and_narrow() -> None:
     assert '"$QM" stop "$1" --overrule-shutdown 1 --timeout 30' in dispatcher
     assert 'for attempt in {1..10}; do' in dispatcher
     assert '"$TIMEOUT" 60 "$SOCAT" - "UNIX-CONNECT:/var/run/qemu-server/$1.serial0"' in dispatcher
+    assert dispatcher.count('SOCAT="$(first_executable /usr/bin/socat /bin/socat)" || die "socat not found"') == 2
     template = read("talos/vgpu-extension/template.py")
     assert '"pvesh-get", "/cluster/nextid"' in template
     assert '"qm-nextid"' not in template

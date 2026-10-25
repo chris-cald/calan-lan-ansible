@@ -197,6 +197,7 @@ case "$cmd" in
   qm-capture-serial-boot)
     QM="$(first_executable /usr/sbin/qm /usr/bin/qm)" || die "qm not found"
     TIMEOUT="$(first_executable /usr/bin/timeout /bin/timeout)" || die "timeout not found"
+    SOCAT="$(first_executable /usr/bin/socat /bin/socat)" || die "socat not found"
     [[ "$#" -eq 1 && "$1" =~ ^[1-9][0-9]*$ ]] || die "qm-capture-serial-boot requires one VM ID"
     "$QM" stop "$1" --overrule-shutdown 1 --timeout 30 || true
     "$QM" wait "$1"
