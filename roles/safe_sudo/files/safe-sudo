@@ -203,7 +203,7 @@ case "$cmd" in
     ( sleep 2; "$QM" start "$1" ) &
     for attempt in {1..10}; do
       set +e
-      "$TIMEOUT" 7 "$QM" terminal "$1"
+      "$TIMEOUT" 60 "$SOCAT" - "UNIX-CONNECT:/var/run/qemu-server/$1.serial0"
       rc=$?
       set -e
       [[ "$rc" -eq 0 || "$rc" -eq 124 ]] && exit 0
