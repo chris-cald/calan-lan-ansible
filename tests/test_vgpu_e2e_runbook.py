@@ -80,6 +80,12 @@ class VgpuE2ERunbookTests(unittest.TestCase):
         self.assertIn("REPO=$SCRIPT_DIR", content)
         self.assertNotIn("REPO=${REPO:-$SCRIPT_DIR}", content)
 
+    def test_empty_netbox_result_falls_back_to_the_approved_inventory(self) -> None:
+        content = SCRIPT.read_text()
+        self.assertNotIn('fail "NetBox returned no active Proxmox nodes."', content)
+        self.assertIn("reason='no active NetBox Proxmox nodes'", content)
+        self.assertIn('NetBox resolution failed (%s); using protected local inventory.', content)
+
     def test_target_selection_scopes_every_mutation_to_one_host(self) -> None:
         content = SCRIPT.read_text()
         self.assertIn("write_scoped_proxmox_inventory", content)

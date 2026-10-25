@@ -258,14 +258,18 @@ groups:
 EOF
       if resolver_output=$(NETBOX_API="$NETBOX_URL" NETBOX_TOKEN="$NETBOX_TOKEN" ansible-inventory \
         -i "$NETBOX_VGPU_INVENTORY" --list); then
-        [[ $(jq '._meta.hostvars | length' <<<"$resolver_output") -gt 0 ]] || fail "NetBox returned no active Proxmox nodes."
-        PROXMOX_VGPU_INVENTORY=$NETBOX_VGPU_INVENTORY
-        if select_proxmox_target "$resolver_output"; then
-          return
+        if [[ $(jq '._meta.hostvars | length' <<<"$resolver_output") -gt 0 ]]; then
+          PROXMOX_VGPU_INVENTORY=$NETBOX_VGPU_INVENTORY
+          if select_proxmox_target "$resolver_output"; then
+            return
+          fi
+          reason='no online NetBox node passed NVIDIA GPU discovery'
+        else
+          reason='no active NetBox Proxmox nodes'
         fi
-        reason='no online NetBox node passed NVIDIA GPU discovery'
+      else
+        reason=$(netbox_failure_reason "$resolver_output")
       fi
-      reason=$(netbox_failure_reason "$resolver_output")
     else
       reason='configuration incomplete'
     fi
