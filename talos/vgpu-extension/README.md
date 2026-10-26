@@ -118,7 +118,9 @@ With no join inputs, the helper uses the one DHCP IPv4 address reported by the
 agent, creates `secrets.yaml` only when it is absent (or accepts a protected
 `--secrets /path/to/secrets.yaml` input), generates a one-node Talos
 configuration using the immutable installer, bootstraps it, fetches a
-kubeconfig, and writes `vgpu-e2e.env` with mode `0600`.
+kubeconfig, and writes `vgpu-e2e.env` with mode `0600`. Native kubeconfig export
+receives the protected run **directory**; the recorded `KUBECONFIG` names its
+regular `kubeconfig` file, not a directory or an empty/ambient context.
 
 To join a supplied cluster, provide its protected control-plane machine config
 and matching client `talosconfig`; the helper never generates replacement

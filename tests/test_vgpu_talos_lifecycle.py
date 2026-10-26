@@ -200,6 +200,44 @@ class VgpuTalosLifecycleTests(unittest.TestCase):
         self.assertIn("--confirmation", result.stdout)
         self.assertIn("--registry-auth-file", result.stdout)
 
+    def test_cli_exports_a_regular_kubeconfig_at_the_recorded_path(self) -> None:
+        module = lifecycle_module()
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            run_directory = base / "run"
+            record = base / "build.json"
+            record.write_text(json.dumps({"manifest": {"talos_version": "v1.14.1"}, "outputs": {"installer_image": "registry.example/installer@sha256:" + "a" * 64}}))
+            secrets = base / "secrets.yaml"
+            secrets.write_text("fixture secrets\n")
+            handoff = {"vgpu_test": {"value": {"pve_node": "pve-test", "vm_id": 9000, "template_vm_id": 8000, "mdev_uuid": "fixture-profile", "parent_pci_device": "0000:01:00.0", "ipv4_addresses": []}}}
+
+            def external(argv, **kwargs):
+                output = ""
+                if argv[0] == "tofu":
+                    output = json.dumps(handoff)
+                elif "qm-guest-agent-network" in argv:
+                    output = '[{"ip-addresses":[{"ip-address":"192.0.2.44"}]}]'
+                elif argv[:3] == ["talosctl", "gen", "config"]:
+                    target = Path(argv[argv.index("--output") + 1])
+                    (target / "controlplane.yaml").write_text("fixture config\n")
+                    (target / "talosconfig").write_text("fixture client\n")
+                elif argv[0] == "talosctl" and "kubeconfig" in argv:
+                    # Native Talos accepts a directory and writes its kubeconfig file there.
+                    target = Path(argv[argv.index("kubeconfig") + 1])
+                    target.mkdir(parents=True, exist_ok=True)
+                    (target / "kubeconfig").write_text("fixture kubeconfig\n")
+                elif argv[0] == "kubectl":
+                    if not Path(argv[argv.index("--kubeconfig") + 1]).is_file():
+                        raise subprocess.CalledProcessError(1, argv, stderr="kubeconfig is not a regular file")
+                    output = json.dumps({"items": [{"metadata": {"name": "node-test"}, "status": {"addresses": [{"address": "192.0.2.44"}]}}]})
+                return subprocess.CompletedProcess(argv, 0, stdout=output)
+
+            argv = [str(SCRIPT), "--tofu-state", str(base / "state"), "--run-directory", str(run_directory), "--build-record", str(record), "--secrets", str(secrets), "--proxmox-ssh-target", "pve-test", "--apply", "--confirmation", module.CONFIRMATION]
+            with mock.patch.object(module.sys, "argv", argv), mock.patch.dict(module.os.environ, {}, clear=True), mock.patch.object(module.subprocess, "run", side_effect=external), mock.patch.object(module.socket, "create_connection"), contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(module.main(), 0)
+            self.assertTrue((run_directory / "kubeconfig").is_file())
+            self.assertIn(f'export KUBECONFIG="{run_directory}/kubeconfig"', (run_directory / "vgpu-e2e.env").read_text())
+
     def test_run_record_is_private_and_contains_only_handoff_values(self) -> None:
         module = lifecycle_module()
         with tempfile.TemporaryDirectory() as directory:

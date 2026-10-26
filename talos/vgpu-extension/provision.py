@@ -406,7 +406,7 @@ def main() -> int:
     if not args.join_machine_config:
         bootstrap_after_authentication(talosconfig, address, args.apply)
     run(["talosctl", "--talosconfig", str(talosconfig), "--endpoints", address, "--nodes", address, "health", "--wait-timeout=10m"], args.apply)
-    run(["talosctl", "--talosconfig", str(talosconfig), "--endpoints", address, "--nodes", address, "kubeconfig", str(kubeconfig), "--merge=false", "--force"], args.apply)
+    run(["talosctl", "--talosconfig", str(talosconfig), "--endpoints", address, "--nodes", address, "kubeconfig", str(args.run_directory), "--merge=false", "--force"], args.apply)
 
     values = {
         "PVE_NODE": str(handoff["pve_node"]),
