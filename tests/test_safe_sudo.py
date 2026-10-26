@@ -66,12 +66,14 @@ def test_talos_template_qm_capabilities_are_fixed_and_narrow() -> None:
     assert 'UNIX-CONNECT:/var/run/qemu-server/$1.serial0' in dispatcher
     assert '"$rc" -eq 124' in dispatcher
     assert "qm-capture-serial-boot)" in dispatcher
-    assert '"$QM" stop "$1" --overrule-shutdown 1 --timeout 30' in dispatcher
-    assert '"$QM" set "$1" --serial0 socket --vga serial0' in dispatcher
-    assert '( sleep 2; "$QM" start "$1" ) &' not in dispatcher
-    assert 'reader=$!' in dispatcher
-    assert '"$QM" start "$1"' in dispatcher
-    assert 'for attempt in {1..10}; do' in dispatcher
+    capture = dispatcher.split("qm-capture-serial-boot)", 1)[1].split("qm-create-talos-template)", 1)[0]
+    assert '"$QM" stop "$1" --overrule-shutdown 1 --timeout 30' in capture
+    assert '"$QM" set "$1" --serial0 socket --vga serial0' in capture
+    assert '( sleep 2; "$QM" start "$1" ) &' not in capture
+    assert 'reader=$!' in capture
+    assert '[[ "$rc" -eq 0 || "$rc" -eq 124 ]] || exit "$rc"' not in capture
+    assert '"$QM" start "$1"' in capture
+    assert 'for attempt in {1..10}; do' in capture
     assert '"$TIMEOUT" 60 "$SOCAT" - "UNIX-CONNECT:/var/run/qemu-server/$1.serial0"' in dispatcher
     assert dispatcher.count('SOCAT="$(first_executable /usr/bin/socat /bin/socat)" || die "socat not found"') == 2
     template = read("talos/vgpu-extension/template.py")

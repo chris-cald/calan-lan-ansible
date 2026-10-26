@@ -268,7 +268,6 @@ case "$cmd" in
         rc=$?
         set -e
         [[ -s "$capture" ]] && exit 0
-        [[ "$rc" -eq 0 || "$rc" -eq 124 ]] || exit "$rc"
         sleep 1
       done
       exit 1
