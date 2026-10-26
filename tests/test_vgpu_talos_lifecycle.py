@@ -53,6 +53,13 @@ class VgpuTalosLifecycleTests(unittest.TestCase):
             self.assertEqual(module.talos_address("192.0.2.44", "pve.example", "100", True), "192.0.2.45")
         discover.assert_called_once_with("pve.example", "100", True)
 
+    def test_failed_installed_api_captures_serial_before_raising(self) -> None:
+        module = lifecycle_module()
+        with mock.patch.object(module, "wait_for_talos_api", side_effect=RuntimeError("not ready")), mock.patch.object(module, "capture_serial_boot") as capture:
+            with self.assertRaisesRegex(RuntimeError, "not ready"):
+                module.wait_for_installed_api_with_serial("192.0.2.44", "pve.example", "100", Path("/protected/installed-serial.txt"), True)
+        capture.assert_called_once_with("pve.example", "100", Path("/protected/installed-serial.txt"), True)
+
     def test_post_config_qemu_guest_agent_retry_absorbs_serial_reboot(self) -> None:
         module = lifecycle_module()
         transient = subprocess.CalledProcessError(255, ["ssh"])

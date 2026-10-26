@@ -185,6 +185,18 @@ def capture_serial_boot(ssh_target: str, vm_id: str, evidence: Path, apply: bool
         evidence.chmod(0o600)
 
 
+def wait_for_installed_api_with_serial(
+    address: str, ssh_target: str, vm_id: str, serial_evidence: Path, apply: bool
+) -> None:
+    """Preserve installed-image boot evidence when its API never returns."""
+    try:
+        wait_for_talos_api(address)
+    except RuntimeError:
+        if apply:
+            capture_serial_boot(ssh_target, vm_id, serial_evidence, True)
+        raise
+
+
 def bootstrap_after_authentication(talosconfig: Path, address: str, apply: bool) -> None:
     """Prove generated credentials trust the installed API before bootstrap."""
     prefix = ["talosctl", "--talosconfig", str(talosconfig), "--endpoints", address, "--nodes", address]
@@ -354,7 +366,13 @@ def main() -> int:
     )
     if args.apply:
         address = verify_talos_address(address, handoff["dhcp_address"], args.proxmox_ssh_target, str(handoff["vm_id"]), True)
-        wait_for_talos_api(address)
+        wait_for_installed_api_with_serial(
+            address,
+            args.proxmox_ssh_target,
+            str(handoff["vm_id"]),
+            talos_directory / "failed-installed-boot-serial.txt",
+            True,
+        )
     if not args.join_machine_config:
         bootstrap_after_authentication(talosconfig, address, args.apply)
     run(["talosctl", "--talosconfig", str(talosconfig), "--endpoints", address, "--nodes", address, "health", "--wait-timeout=10m"], args.apply)
