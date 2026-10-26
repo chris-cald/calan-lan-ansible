@@ -145,6 +145,8 @@ builder_registry: registry.example.invalid/calan
 build_result_path: /protected/result.json
 extension_output_path: /protected/output.json
 """
+    kernel_package = "registry.example.invalid/calan/kernel-package@sha256:" + "5" * 64
+    manifest += "kernel_package_image: " + kernel_package + "\n"
     with tempfile.NamedTemporaryFile("w", suffix=".yml") as file:
         file.write(manifest)
         file.flush()
@@ -157,6 +159,16 @@ extension_output_path: /protected/output.json
     assert "vgpu-kernel" in result.stdout
     assert "vgpu-extension" in result.stdout
     assert "vgpu-imager" in result.stdout
+    assert result.stdout.count("PKG_KERNEL=" + kernel_package) == 3
+    for invalid in ("", "registry.example.invalid/calan/kernel-package:mutable"):
+        invalid_manifest = manifest.replace("kernel_package_image: " + kernel_package + "\n", "kernel_package_image: " + invalid + "\n")
+        with tempfile.NamedTemporaryFile("w", suffix=".yml") as file:
+            file.write(invalid_manifest)
+            file.flush()
+            rejected = subprocess.run(["python3", ROOT / "talos/vgpu-extension/build.py", "--dry-run", file.name], capture_output=True, text=True)
+        assert rejected.returncode != 0
+        assert "kernel_package_image" in rejected.stderr
+        assert "vgpu-kernel" not in rejected.stdout
 
 
 def test_provision_accepts_flat_or_grouped_ipv4_outputs() -> None:

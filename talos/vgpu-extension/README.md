@@ -10,7 +10,15 @@ implement these make targets:
 - `vgpu-imager` — build and push the installer/image using that kernel and
   extension.
 
-Each target receives `REGISTRY`, `PUSH=true`, `PLATFORM=linux/amd64`,
+The protected manifest must explicitly pin `kernel_package_image` to an OCI
+`@sha256:` digest. The wrapper passes it as `PKG_KERNEL` to every target; never
+fall back to the upstream stock kernel, whose trusted key may not match GRID.
+The native imager consumes amd64 and arm64 package assets and their
+`/usr/share/spdx/kernel.spdx.json` metadata. Verify the amd64 kernel's embedded
+certificate against the actual GRID module signature and preserve effective
+`module.sig_enforce=1` enforcement; matching version/vermagic alone is not proof.
+
+Each target receives `REGISTRY`, `PUSH=true`, `PLATFORM=linux/amd64`, `PKG_KERNEL`,
 `VGPU_DRIVER_PATH`, `VGPU_DRIVER_SHA256`, and `BUILD_RESULT_PATH`. The
 `vgpu-extension` target must consume that local GRID `.run` file directly and
 publish a custom GRID/vGPU extension image; the builder rejects output records
@@ -46,6 +54,8 @@ build_result_path: /protected/talos-vgpu-builder/result.json
 extension_output_path: /protected/talos-vgpu-extension.json
 # Optional: skips the extensions-fork build target.
 grid_extension_image: ghcr.io/owner/grid-kmod-nvidia@sha256:IMAGE_DIGEST
+# Required immutable native kernel package with the approved signing identity:
+kernel_package_image: ghcr.io/owner/kernel-package@sha256:IMAGE_DIGEST
 ```
 
 Build only on the protected builder. On macOS, install Homebrew GNU make

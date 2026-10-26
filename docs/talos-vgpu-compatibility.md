@@ -28,6 +28,7 @@ extensions_source_url: https://git.example.invalid/platform/extensions.git
 extensions_source_revision: 40_HEX_GIT_COMMIT
 builder_workspace: /protected/talos-vgpu-builder
 builder_registry: registry.example.invalid/calan
+kernel_package_image: registry.example.invalid/calan/kernel-package@sha256:IMAGE_DIGEST
 build_result_path: /protected/talos-vgpu-builder/result.json
 extension_output_path: /protected/talos-vgpu-extension.json
 # Required only when nvenc_patch_enabled is true:
@@ -49,6 +50,10 @@ GRID/vGPU extension, and installer on the protected builder with:
 ```sh
 python3 talos/vgpu-extension/build.py /absolute/path/vgpu-compatibility.yml
 ```
+
+The builder requires the explicit immutable `kernel_package_image`; it never
+infers a stock package. Match its actual embedded signing identity to the GRID
+module and verify native package platform/SPDX metadata before image assembly.
 
 The protected forks must implement the bounded `vgpu-kernel`, `vgpu-extension`,
 and `vgpu-imager` make targets documented in

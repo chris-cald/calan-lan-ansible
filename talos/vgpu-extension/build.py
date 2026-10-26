@@ -28,6 +28,7 @@ BUILD_REQUIRED = {
     "builder_registry",
     "build_result_path",
     "extension_output_path",
+    "kernel_package_image",
 }
 OUTPUT_REQUIRED = {"kernel_image", "extension_image", "installer_image"}
 REQUIRED_TALOS_EXTENSIONS = ("siderolabs/qemu-guest-agent", "nvidia-container-toolkit")
@@ -130,6 +131,8 @@ def main() -> int:
     missing = sorted(field for field in BUILD_REQUIRED if not values.get(field))
     if missing:
         raise ValueError(f"missing builder fields: {', '.join(missing)}")
+    if not DIGEST_REF.fullmatch(values["kernel_package_image"]):
+        raise ValueError("kernel_package_image must be an immutable OCI digest reference")
     for field in ("talos_source_revision", "extensions_source_revision"):
         if not REVISION.fullmatch(values[field]):
             raise ValueError(f"{field} must be a full Git revision")
@@ -190,6 +193,7 @@ def main() -> int:
         f"IMAGE_TAG_OUT={image_tag}",
         "PUSH=true",
         "PLATFORM=linux/amd64",
+        f"PKG_KERNEL={values['kernel_package_image']}",
         f"VGPU_DRIVER_PATH={driver_path}",
         f"VGPU_DRIVER_SHA256={values['guest_driver_artifact_sha256']}",
         f"BUILD_RESULT_PATH={result_path}",

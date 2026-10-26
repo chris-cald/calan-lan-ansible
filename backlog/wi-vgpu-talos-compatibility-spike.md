@@ -91,9 +91,20 @@ AI and video workloads.
 - Input transport defect: masked terminal intake included bracketed-paste
   control framing. Removing only that exact envelope recovered the unchanged
   credential; the provider then accepted it. Credential values were not logged.
-- Approved next slice: add the protected native registry-auth input to the
-  provisioning CLI, preserving unattended-install documents, then resume the
-  ordered boot proof on the same disposable VM after offline tests and commit.
+- Registry-auth provisioning support passed offline regression/broader checks
+  and independent review, and is committed before live validation.
+- New artifact root cause: the installer UKI's actual kernel matches the recorded
+  kernel image, but its sole embedded trusted certificate cannot verify the
+  unchanged GRID module. The wrapper omitted `PKG_KERNEL`, selecting the stock
+  package. An existing approved trusted kernel verifies that same signature;
+  version/vermagic alone had hidden the mismatch. Signing enforcement must stay
+  enabled through the unchanged `module.sig_enforce=1` boot argument.
+- Native build prerequisites: the imager consumes both amd64 and arm64 package
+  assets and explicitly requires kernel SPDX metadata. The recovered approved
+  multi-architecture package has the correct kernel but lacks that metadata.
+- Approved next slice: require/forward a pinned protected kernel package, repair
+  its packaging metadata without changing kernel/module/signing bytes, verify
+  the resulting artifacts, then resume ordered boot proof on the same VM.
   No credentials or protected artifact paths belong here, in chat, or in run
   results. See `dedicated-token-scope.json` and `dedicated-pull-artifacts.json`.
 - The full offline matrix currently reports unrelated missing PKI coverage;
