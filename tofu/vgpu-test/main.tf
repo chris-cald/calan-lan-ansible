@@ -16,8 +16,7 @@ resource "proxmox_virtual_environment_vm" "vgpu_test" {
 
   # The Talos installer must include siderolabs/qemu-guest-agent so OpenTofu
   # can report the DHCP lease through ipv4_addresses.
-  # The Talos QEMU guest agent starts only after machine configuration.
-  # Bootstrap DHCP discovery uses the Proxmox neighbor table instead.
+  # Discover bootstrap DHCP through that guest agent only; never neighbor tables.
   agent {
     enabled = var.vgpu_qemu_agent_enabled
   }

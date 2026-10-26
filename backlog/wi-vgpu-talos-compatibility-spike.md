@@ -1,7 +1,7 @@
 ---
 id: wi-vgpu-talos-compatibility-spike
 title: Prove Talos vGPU compatibility before platform rollout
-status: planned
+status: in-progress
 subtype: spike
 priority: high
 ---
@@ -43,6 +43,35 @@ AI and video workloads.
 - Changing a production Proxmox host, Talos node, or workload.
 - Selecting GPU profile sizes or service scheduling policy.
 - Replacing guarded host Ansible with image builds.
+
+## Active disposable Plex proof
+
+- User-approved scope: exactly one protected Proxmox host and one disposable VM;
+  this session is the sole mutation writer. Other sessions remain read-only.
+- Preserve unrelated workspace files. Never record protected inputs, topology,
+  identities, or controller state here.
+- Regression seams: provisioning CLI and bounded safe-sudo interfaces, confirmed
+  by the operator. Each behavioral fix requires red-green validation, relevant
+  broader checks, a new commit, and guarded live validation.
+- Do not advance past failed gates: baseline platform, custom kernel, custom
+  kernel plus vGPU extension, authenticated install, authenticated cold disk
+  reboot, mdev, Flux, MetalLB, Plex reachability, GPU allocation, actual NVIDIA
+  hardware transcoding, then final guarded idempotence.
+- Current blocker: authenticated installed-disk Talos API has not been proven.
+  Previous hypotheses and empty serial captures are not evidence of root cause.
+- Follow-up Babysitter run: `01M5WJP6RNWRE7V9GE3F59WCG2`. Evidence remains
+  outside the checkout; the work item stays active until every real gate passes.
+- Reproduction: authenticated API fails twice with unknown TLS authority, while
+  maintenance mode is ready. Runtime is the stock installer and the target disk
+  has no discovered partitions. Installed custom-kernel boot is not yet proven.
+- Confirmed diagnostic defect: bidirectional socat exits on non-interactive
+  stdin EOF before delayed boot output. A real-socket offline regression first
+  failed, then passed with receive-only capture and QM status isolated to stderr.
+- Approved blast radius: retain the same fixed safe-sudo serial capabilities;
+  install the committed dispatcher on the selected host only after guarded
+  check, then capture only the disposable VM. No host reboot or GPU change.
+- The full offline matrix currently reports unrelated missing PKI coverage;
+  relevant vGPU, Talos, runbook and safe-sudo contracts are checked directly.
 
 ## Dependencies
 

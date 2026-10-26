@@ -18,7 +18,9 @@ def test_opentofu_vm_is_explicitly_gated_and_uses_an_mdev() -> None:
     assert "hostpci" in vm
     assert "mdev" in vm and "var.vgpu_mdev_uuid" in vm
     assert "var.vgpu_test_apply" in vm
-    assert "enabled = true" in vm
+    assert "enabled = var.vgpu_qemu_agent_enabled" in vm
+    agent = read("tofu/vgpu-test/variables.tf").split('variable "vgpu_qemu_agent_enabled" {', 1)[1].split("}", 1)[0]
+    assert "default     = true" in agent
     assert "vgpu_test_confirmation" in checks
     assert "ipv4_addresses" in read("tofu/vgpu-test/outputs.tf")
 

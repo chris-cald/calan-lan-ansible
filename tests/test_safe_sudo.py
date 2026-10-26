@@ -2,6 +2,12 @@
 """Offline contract for the safe-sudo dispatcher role."""
 
 from pathlib import Path
+import shutil
+import socket
+import subprocess
+import tempfile
+import threading
+import time
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -74,7 +80,7 @@ def test_talos_template_qm_capabilities_are_fixed_and_narrow() -> None:
     assert '[[ "$rc" -eq 0 || "$rc" -eq 124 ]] || exit "$rc"' not in capture
     assert '"$QM" start "$1"' in capture
     assert 'for attempt in {1..10}; do' in capture
-    assert '"$TIMEOUT" 60 "$SOCAT" - "UNIX-CONNECT:/var/run/qemu-server/$1.serial0"' in dispatcher
+    assert '"$TIMEOUT" 60 "$SOCAT" -u "UNIX-CONNECT:/var/run/qemu-server/$1.serial0" -' in dispatcher
     assert dispatcher.count('SOCAT="$(first_executable /usr/bin/socat /bin/socat)" || die "socat not found"') == 2
     template = read("talos/vgpu-extension/template.py")
     assert '"pvesh-get", "/cluster/nextid"' in template
@@ -83,6 +89,48 @@ def test_talos_template_qm_capabilities_are_fixed_and_narrow() -> None:
     provision = read("talos/vgpu-extension/provision.py")
     assert "apply_config_after_serial_preflight(" in provision
     assert '"qm-verify-talos-disk-boot", vm_id' in provision
+
+
+def test_serial_boot_capture_survives_closed_stdin() -> None:
+    """Exercise the dispatcher with real socat, not shell-text assertions."""
+    socat, timeout = shutil.which("socat"), shutil.which("timeout")
+    assert socat and timeout, "serial regression requires socat and GNU timeout"
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        serial = root / "100.serial0"
+        server = socket.socket(socket.AF_UNIX)
+        server.bind(str(serial))
+        server.listen(1)
+        server.settimeout(10)
+
+        def boot():
+            try:
+                connection, _ = server.accept()
+                with connection:
+                    connection.sendall(b"boot-start\n")
+                    time.sleep(1.2)  # Longer than socat's default stdin-EOF grace.
+                    try:
+                        connection.sendall(b"boot-ready\n")
+                    except BrokenPipeError:
+                        pass
+            finally:
+                server.close()
+
+        producer = threading.Thread(target=boot, daemon=True)
+        producer.start()
+        qm = root / "qm"
+        qm.write_text('#!/bin/sh\n[ "$1" != start ] || echo "QM start status"\nexit 0\n')
+        qm.chmod(0o700)
+        dispatcher = read("roles/safe_sudo/files/safe-sudo")
+        # Relocate fixed host executable/socket paths only in the offline copy.
+        for original, replacement in (("/usr/sbin/qm", str(qm)), ("/usr/bin/socat", socat), ("/usr/bin/timeout", timeout), ("/var/run/qemu-server/", directory + "/")):
+            dispatcher = dispatcher.replace(original, replacement)
+        script = root / "safe-sudo"
+        script.write_text(dispatcher)
+        result = subprocess.run(["bash", str(script), "qm-capture-serial-boot", "100"], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=15)
+        producer.join(timeout=5)
+        assert result.returncode == 0, result.stderr
+        assert result.stdout == "boot-start\nboot-ready\n", repr(result.stdout)
 
 
 def test_deployment_playbook_requires_a_typed_confirmation() -> None:
@@ -96,4 +144,5 @@ if __name__ == "__main__":
     test_pvesh_get_is_a_narrow_dispatcher_capability()
     test_talos_template_qm_capabilities_are_fixed_and_narrow()
     test_deployment_playbook_requires_a_typed_confirmation()
+    test_serial_boot_capture_survives_closed_stdin()
     print("safe-sudo contract checks passed")
