@@ -66,6 +66,14 @@ revision to the protected fork. It never builds on a Talos node.
 
 ## Disposable Talos lifecycle
 
+Controller-side registry login proves artifact availability only; it does not
+supply Talos with image-pull authentication. A private installer requires an
+operator-approved, dedicated pull-only credential in protected Talos registry
+configuration. Stop before installation when that access has not been supplied.
+Never copy builder credentials into the guest or make artifacts public without
+explicit authority. A successful ISO maintenance boot does not prove the
+installed custom image: firmware can fall back to the attached installer media.
+
 The custom installer must also include the official
 `siderolabs/qemu-guest-agent` extension. `tofu/vgpu-test` enables the Proxmox
 agent and exports its DHCP address only through that guest agent.

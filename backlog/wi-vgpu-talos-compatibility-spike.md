@@ -57,8 +57,10 @@ AI and video workloads.
   kernel plus vGPU extension, authenticated install, authenticated cold disk
   reboot, mdev, Flux, MetalLB, Plex reachability, GPU allocation, actual NVIDIA
   hardware transcoding, then final guarded idempotence.
-- Current blocker: authenticated installed-disk Talos API has not been proven.
-  Previous hypotheses and empty serial captures are not evidence of root cause.
+- Current external blocker (operator-owned): dedicated pull-only access to the
+  private installer has not been supplied. The operator explicitly selected
+  dedicated credentials; copying builder credentials or changing artifact
+  visibility is not authorized. Authenticated installed-disk Talos is unproven.
 - Follow-up Babysitter run: `01M5WJP6RNWRE7V9GE3F59WCG2`. Evidence remains
   outside the checkout; the work item stays active until every real gate passes.
 - Reproduction: authenticated API fails twice with unknown TLS authority, while
@@ -70,8 +72,26 @@ AI and video workloads.
 - Approved blast radius: retain the same fixed safe-sudo serial capabilities;
   install the committed dispatcher on the selected host only after guarded
   check, then capture only the disposable VM. No host reboot or GPU change.
+- Guarded dispatcher check and apply passed with only the dispatcher changed;
+  the post-deployment check reports zero changes. Live capture now contains
+  firmware and Linux boot bytes. Firmware reports disk boot `Not Found`, then
+  starts the attached stock maintenance ISO. This is not custom-kernel proof.
+- The exact installer exists as Linux/amd64 through controller-only registry
+  access, but anonymous pulls are denied. Generated Talos configuration has no
+  registry authentication. Its native `UnattendedInstallConfig` selects the
+  intended SCSI disk; offline validation and maintenance dry-run pass.
+- Sanitized run evidence: `baseline-boot.json`, `installer-controller-access.json`,
+  `serial-red.txt`, `serial-green.txt`, `broader-relevant-green.txt`,
+  `safe-sudo-check.json`, `safe-sudo-apply.json`, and `safe-sudo-no-drift.json`.
+  Commit receipts remain linked from the run rather than duplicated here.
+- Custom-kernel/extension boot, authenticated install/cold disk boot, mdev,
+  Flux, MetalLB, Plex reachability, GPU allocation, real hardware transcoding,
+  and full-workflow idempotence remain blocked and must not be marked passed.
+- Next action: operator supplies the approved dedicated pull-only credential
+  through protected inputs, then resume the same Babysitter run. No credentials
+  or protected artifact paths belong in this work item, chat, or run results.
 - The full offline matrix currently reports unrelated missing PKI coverage;
-  relevant vGPU, Talos, runbook and safe-sudo contracts are checked directly.
+  all directly relevant vGPU, Talos, runbook and safe-sudo contracts pass.
 
 ## Dependencies
 
