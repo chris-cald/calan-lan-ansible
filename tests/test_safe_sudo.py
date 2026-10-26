@@ -68,6 +68,8 @@ def test_talos_template_qm_capabilities_are_fixed_and_narrow() -> None:
     assert "qm-capture-serial-boot)" in dispatcher
     assert '"$QM" stop "$1" --overrule-shutdown 1 --timeout 30' in dispatcher
     assert '"$QM" set "$1" --serial0 socket --vga serial0' in dispatcher
+    assert '( sleep 2; "$QM" start "$1" ) &' not in dispatcher
+    assert '"$QM" start "$1"' in dispatcher
     assert 'for attempt in {1..10}; do' in dispatcher
     assert '"$TIMEOUT" 60 "$SOCAT" - "UNIX-CONNECT:/var/run/qemu-server/$1.serial0"' in dispatcher
     assert dispatcher.count('SOCAT="$(first_executable /usr/bin/socat /bin/socat)" || die "socat not found"') == 2

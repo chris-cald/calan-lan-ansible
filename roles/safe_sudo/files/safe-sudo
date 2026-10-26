@@ -259,7 +259,7 @@ case "$cmd" in
     "$QM" stop "$1" --overrule-shutdown 1 --timeout 30 || true
     "$QM" wait "$1"
     "$QM" set "$1" --serial0 socket --vga serial0
-    ( sleep 2; "$QM" start "$1" ) &
+    "$QM" start "$1"
     for attempt in {1..10}; do
       set +e
       "$TIMEOUT" 60 "$SOCAT" - "UNIX-CONNECT:/var/run/qemu-server/$1.serial0"
