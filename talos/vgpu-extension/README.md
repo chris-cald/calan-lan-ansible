@@ -69,7 +69,16 @@ revision to the protected fork. It never builds on a Talos node.
 Controller-side registry login proves artifact availability only; it does not
 supply Talos with image-pull authentication. A private installer requires an
 operator-approved, dedicated pull-only credential in protected Talos registry
-configuration. Stop before installation when that access has not been supplied.
+configuration. Supply `--registry-auth-file` (or `VGPU_REGISTRY_AUTH_FILE`) as
+an absolute, outside-checkout, mode-0600 JSON `RegistryAuthConfig` document with
+exactly `apiVersion: v1alpha1`, `kind: RegistryAuthConfig`, `name` matching the
+installer registry, and nonempty `username`/`password` fields. The helper appends
+this native document to the generated private machine config without flattening
+`UnattendedInstallConfig`; it never puts credential values in command arguments
+or stdout. A dry run validates the file but does not change configuration.
+Existing-cluster join configs must already contain their own registry auth;
+combining a join config with this input is rejected rather than editing it.
+Stop before installation when required access has not been supplied.
 Never copy builder credentials into the guest or make artifacts public without
 explicit authority. A successful ISO maintenance boot does not prove the
 installed custom image: firmware can fall back to the attached installer media.

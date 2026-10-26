@@ -133,6 +133,31 @@ def require_protected_path(path: Path, name: str) -> None:
         raise ValueError(f"{name} must remain outside this checkout")
 
 
+def append_registry_auth(machine_config: Path, source: Path, installer: str, apply: bool) -> None:
+    """Add native registry auth without flattening unattended-install documents."""
+    require_protected_path(source, "registry auth")
+    if not source.is_file() or source.stat().st_mode & 0o077:
+        raise ValueError("registry auth must be a private regular file")
+    try:
+        auth = json.loads(source.read_text())
+    except (ValueError, UnicodeError) as error:
+        raise ValueError("registry auth must be a JSON RegistryAuthConfig") from error
+    keys = {"apiVersion", "kind", "name", "username", "password"}
+    if (
+        not isinstance(auth, dict)
+        or set(auth) != keys
+        or auth.get("apiVersion") != "v1alpha1"
+        or auth.get("kind") != "RegistryAuthConfig"
+        or auth.get("name") != installer.split("/", 1)[0]
+        or any(not isinstance(auth.get(key), str) or not auth[key] or re.search(r"[\x00-\x1f\x7f]", auth[key]) for key in ("username", "password"))
+    ):
+        raise ValueError("registry auth must supply credentials for exactly the installer registry")
+    if apply:
+        machine_config.chmod(0o600)
+        with machine_config.open("a") as output:
+            output.write("\n---\n" + json.dumps(auth) + "\n")
+
+
 def run(argv: list[str], apply: bool, capture: bool = False) -> str:
     print("+", shlex.join(argv))
     if not apply:
@@ -287,6 +312,7 @@ def main() -> int:
     parser.add_argument("--secrets", type=Path)
     parser.add_argument("--join-machine-config", type=Path)
     parser.add_argument("--talosconfig", type=Path)
+    parser.add_argument("--registry-auth-file", type=Path, default=os.environ.get("VGPU_REGISTRY_AUTH_FILE") or None)
     parser.add_argument("--confirmation", default="")
     parser.add_argument("--apply", action="store_true")
     parser.add_argument("--force", action="store_true")
@@ -310,6 +336,8 @@ def main() -> int:
         raise ValueError("choose one lifecycle verification at a time")
     if args.join_machine_config and not args.talosconfig:
         raise ValueError("joining an existing cluster requires --talosconfig")
+    if args.join_machine_config and args.registry_auth_file:
+        raise ValueError("registry auth must already be included in the supplied join config")
     verification = args.verify_maintenance_api or args.verify_installed_disk_boot
     if args.apply and not verification and args.run_directory.exists() and any(args.run_directory.iterdir()) and not args.force:
         raise ValueError(f"refusing non-empty run directory without --force: {args.run_directory}")
@@ -356,6 +384,8 @@ def main() -> int:
             ],
             args.apply,
         )
+        if args.registry_auth_file:
+            append_registry_auth(machine_config, args.registry_auth_file, install_image, args.apply)
     apply_config_after_serial_preflight(
         args.proxmox_ssh_target,
         str(handoff["vm_id"]),

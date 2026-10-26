@@ -2,6 +2,9 @@
 """Offline contract for the protected vGPU Talos lifecycle handoff."""
 
 import importlib.util
+import contextlib
+import io
+import json
 import stat
 import subprocess
 import tempfile
@@ -82,6 +85,48 @@ class VgpuTalosLifecycleTests(unittest.TestCase):
         source = SCRIPT.read_text()
         self.assertNotIn('"--config-patch",', source)
 
+    def test_registry_auth_preserves_unattended_config_and_stays_private(self) -> None:
+        module = lifecycle_module()
+        original = "version: v1alpha1\n---\napiVersion: v1alpha1\nkind: UnattendedInstallConfig\nprovisioning:\n    diskSelector:\n        match: disk.dev_path == \"/dev/sda\"\n"
+        auth = {"apiVersion": "v1alpha1", "kind": "RegistryAuthConfig", "name": "registry.example", "username": "reader", "password": "fixture-only-secret"}
+        with tempfile.TemporaryDirectory() as directory:
+            machine = Path(directory) / "controlplane.yaml"
+            source = Path(directory) / "registry.json"
+            machine.write_text(original)
+            source.write_text(json.dumps(auth))
+            source.chmod(0o600)
+            with contextlib.redirect_stdout(io.StringIO()) as output:
+                module.append_registry_auth(machine, source, "registry.example/installer@sha256:" + "a" * 64, True)
+            self.assertTrue(machine.read_text().startswith(original))
+            self.assertEqual(json.loads(machine.read_text().rsplit("\n---\n", 1)[1]), auth)
+            self.assertEqual(stat.S_IMODE(machine.stat().st_mode), 0o600)
+            self.assertEqual(json.loads(source.read_text()), auth)
+            self.assertNotIn(auth["password"], output.getvalue())
+
+    def test_registry_auth_dry_run_and_invalid_inputs_do_not_mutate_config(self) -> None:
+        module = lifecycle_module()
+        valid = {"apiVersion": "v1alpha1", "kind": "RegistryAuthConfig", "name": "registry.example", "username": "reader", "password": "fixture-only-secret"}
+        installer = "registry.example/installer@sha256:" + "a" * 64
+        with tempfile.TemporaryDirectory() as directory:
+            machine, source = Path(directory) / "controlplane.yaml", Path(directory) / "registry.json"
+            machine.write_text("original\n")
+            source.write_text(json.dumps(valid))
+            source.chmod(0o600)
+            module.append_registry_auth(machine, source, installer, False)
+            self.assertEqual(machine.read_text(), "original\n")
+            for change in ({"name": "other.example"}, {"password": ""}, {"password": "bad\x1bvalue"}, {"unexpected": "field"}):
+                with self.subTest(change=list(change)):
+                    source.write_text(json.dumps({**valid, **change}))
+                    with self.assertRaises(ValueError) as error:
+                        module.append_registry_auth(machine, source, installer, True)
+                    self.assertNotIn(valid["password"], str(error.exception))
+                    self.assertEqual(machine.read_text(), "original\n")
+            source.write_text(json.dumps(valid))
+            source.chmod(0o644)
+            with self.assertRaisesRegex(ValueError, "private regular file"):
+                module.append_registry_auth(machine, source, installer, True)
+            self.assertEqual(machine.read_text(), "original\n")
+
     def test_serial_capture_is_private_and_uses_guarded_helper(self) -> None:
         module = lifecycle_module()
         with tempfile.TemporaryDirectory() as directory, mock.patch.object(module, "run", return_value="kernel evidence\n") as run:
@@ -153,6 +198,7 @@ class VgpuTalosLifecycleTests(unittest.TestCase):
         self.assertIn("--secrets", result.stdout)
         self.assertIn("--join-machine-config", result.stdout)
         self.assertIn("--confirmation", result.stdout)
+        self.assertIn("--registry-auth-file", result.stdout)
 
     def test_run_record_is_private_and_contains_only_handoff_values(self) -> None:
         module = lifecycle_module()

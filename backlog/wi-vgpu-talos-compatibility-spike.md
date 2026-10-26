@@ -57,10 +57,11 @@ AI and video workloads.
   kernel plus vGPU extension, authenticated install, authenticated cold disk
   reboot, mdev, Flux, MetalLB, Plex reachability, GPU allocation, actual NVIDIA
   hardware transcoding, then final guarded idempotence.
-- Current external blocker (operator-owned): dedicated pull-only access to the
-  private installer has not been supplied. The operator explicitly selected
-  dedicated credentials; copying builder credentials or changing artifact
-  visibility is not authorized. Authenticated installed-disk Talos is unproven.
+- Registry access is resolved: the dedicated expiring token grants exactly
+  `read:packages` and can read all three required immutable artifact digests.
+  The credential and its native Talos auth document remain outside the checkout.
+  No builder credential was copied and no artifact visibility was changed.
+  Authenticated installed-disk Talos remains unproven.
 - Follow-up Babysitter run: `01M5WJP6RNWRE7V9GE3F59WCG2`. Evidence remains
   outside the checkout; the work item stays active until every real gate passes.
 - Reproduction: authenticated API fails twice with unknown TLS authority, while
@@ -87,9 +88,14 @@ AI and video workloads.
 - Custom-kernel/extension boot, authenticated install/cold disk boot, mdev,
   Flux, MetalLB, Plex reachability, GPU allocation, real hardware transcoding,
   and full-workflow idempotence remain blocked and must not be marked passed.
-- Next action: operator supplies the approved dedicated pull-only credential
-  through protected inputs, then resume the same Babysitter run. No credentials
-  or protected artifact paths belong in this work item, chat, or run results.
+- Input transport defect: masked terminal intake included bracketed-paste
+  control framing. Removing only that exact envelope recovered the unchanged
+  credential; the provider then accepted it. Credential values were not logged.
+- Approved next slice: add the protected native registry-auth input to the
+  provisioning CLI, preserving unattended-install documents, then resume the
+  ordered boot proof on the same disposable VM after offline tests and commit.
+  No credentials or protected artifact paths belong here, in chat, or in run
+  results. See `dedicated-token-scope.json` and `dedicated-pull-artifacts.json`.
 - The full offline matrix currently reports unrelated missing PKI coverage;
   all directly relevant vGPU, Talos, runbook and safe-sudo contracts pass.
 
