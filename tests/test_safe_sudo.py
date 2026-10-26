@@ -69,6 +69,7 @@ def test_talos_template_qm_capabilities_are_fixed_and_narrow() -> None:
     assert '"$QM" stop "$1" --overrule-shutdown 1 --timeout 30' in dispatcher
     assert '"$QM" set "$1" --serial0 socket --vga serial0' in dispatcher
     assert '( sleep 2; "$QM" start "$1" ) &' not in dispatcher
+    assert 'reader=$!' in dispatcher
     assert '"$QM" start "$1"' in dispatcher
     assert 'for attempt in {1..10}; do' in dispatcher
     assert '"$TIMEOUT" 60 "$SOCAT" - "UNIX-CONNECT:/var/run/qemu-server/$1.serial0"' in dispatcher
