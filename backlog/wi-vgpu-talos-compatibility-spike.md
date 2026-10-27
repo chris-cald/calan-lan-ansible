@@ -149,13 +149,51 @@ AI and video workloads.
   is not accepted by that policy. No policy was changed, no signing identity was
   created, no staged images were published, and the protected source pin remains
   unchanged. An explicit signer/trust-scope decision is required before continuing.
+- The operator authorized fork-owned source authority, not a GPG/DCO exception;
+  only the fork identity allowlist may change. An isolated encrypted RSA4096
+  source key with one-year expiry now passes native custody and signature checks.
+  Its unlock secret stays in local macOS Keychain and reaches GnuPG only through
+  a private descriptor. No key material entered the checkout; kernel/GRID signing
+  identity remains unchanged.
+- The operator delegated trust-group selection to the fewest-member controlled
+  organization, with deterministic tie-breaking, and authorized only this
+  signer's membership to become public. Independent unauthenticated discovery
+  now shows exactly that signer. Preserve the failed immediate readback; no
+  repeated membership write was used. All other member visibility is unchanged.
+- The approved publisher is a GitHub App limited to the native fork, with
+  contents-write, metadata-read and one-hour installation tokens. Registry
+  credentials stay unchanged. The exact public source key is now independently
+  discoverable, and temporary GPG-registration privilege was removed with the
+  controller's exact prior permissions restored. The source policy is unchanged;
+  require actual native conformance before publication or downstream recovery.
+- App owner-flow defect: the provider rejected the manifest with `Invalid GitHub
+  App configuration` / `"url" wasn't supplied`. The old local process is stopped;
+  its absence and lack of callback/issuer/token files are verified. The rejected
+  attempt is preserved, not accepted as native completion.
+- The actual rendered-form regression reproduces a missing nested webhook URL;
+  its homepage survives JSON/HTML serialization. Independent review confirms
+  both URLs are required and `active: false` is supported. Add only the existing
+  public homepage as the inactive hook URL; no listener, event or permission is
+  added. Red/green and broader offline checks pass. The separately reviewed token
+  boundary now rejects 3,601 seconds, enforcing the approved one-hour maximum.
+  Native provider acceptance and the App publisher remain unproven; reopen only
+  after review/checkpoint validation. Private auth-runtime state stays outside Git.
 - Later authority is recorded: use an isolated disposable GitOps branch and a
   repository-scoped read-only Flux key, with production branches unchanged;
   claim Plex to the approved Plex Pass account through fresh private intake only
   when ready. No claim credential has been requested early.
 - Current sanitized passing evidence is indexed by
-  `current-passing-evidence.json`; `native-source-policy-boundary.json` records
-  the active authority boundary. Acceptance remains incomplete. Full native
+  `current-passing-evidence.json`; `native-source-policy-boundary.json` and
+  `policy-authority-boundary.json` preserve the original authority boundary.
+  `publisher-signing-key-mint.json`, `publisher-public-membership-passing.json`
+  and `publisher-authority-current-state.json` record partial fork-owned
+  authority progress, not source-policy acceptance.
+  `publisher-public-key-registration.json` and
+  `publisher-owner-gpg-scope-cleanup.json` prove public-key discovery and privilege
+  restoration. App defect evidence is in `publisher-app-required-url-red.json`,
+  `publisher-app-required-url-green.json`, `publisher-app-exact-hour-red.json`
+  and `publisher-app-corrected-broader.json`. Acceptance remains incomplete.
+  Full native
   health, disk-only cold boot, mdev, Flux, MetalLB, Plex endpoint/GPU allocation,
   actual NVIDIA transcoding and final guarded idempotence are not accepted.
 
