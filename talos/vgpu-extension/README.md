@@ -7,8 +7,8 @@ implement these make targets:
 
 - `vgpu-kernel` — build and push the custom signed kernel;
 - `vgpu-extension` — build and push the signed GRID/vGPU system extension; and
-- `vgpu-imager` — build and push the installer/image using that kernel and
-  extension.
+- `vgpu-imager` — build and push bootstrap and final installers using that
+  same kernel and GRID extension.
 
 The protected manifest must explicitly pin `kernel_package_image` to an OCI
 `@sha256:` digest. The wrapper passes it as `PKG_KERNEL` to every target; never
@@ -25,11 +25,20 @@ publish a custom GRID/vGPU extension image; the builder rejects output records
 that point back at the public `nonfree-kmod-nvidia-*` or
 `nvidia-open-gpu-kernel-modules-*` extensions. The final target must write JSON
 at `BUILD_RESULT_PATH` containing immutable `kernel_image`, `extension_image`,
-and `installer_image` OCI references using `@sha256:` digests. It must also
-write `build_contract` with `platform: linux/amd64`, required extensions
-(`siderolabs/qemu-guest-agent` and `nvidia-container-toolkit`), and serial
-console arguments (`console=tty0`, `console=ttyS0,115200`). The controller
-rejects artifacts without this diagnostic boot contract before VM provisioning.
+`bootstrap_installer_image`, and final `installer_image` OCI references using
+`@sha256:` digests. Bootstrap and final digests must differ. It must also write
+`build_contract` with `platform: linux/amd64`, final `required_extensions`
+(`siderolabs/qemu-guest-agent` and `nvidia-container-toolkit`),
+`bootstrap_required_extensions` containing only `grid-kmod-nvidia` and
+`siderolabs/qemu-guest-agent`, and shared serial console arguments (`console=tty0`,
+`console=ttyS0,115200`). The controller rejects artifacts without this staged
+boot contract before VM provisioning.
+
+Keep the GPU toolkit out of bootstrap: its CDI/persistence services wait for
+NVIDIA driver initialization, which cannot finish before mediated-device
+attachment. Preserve full native Talos health and authenticated disk-only cold
+boot before attaching mdev; only then upgrade to the final toolkit image and
+require full native health again. Do not bypass readiness to break that cycle.
 
 The least-risky GRID route may reuse a caller-supplied immutable GRID
 extension image after verifying its digest reference through the registry. This

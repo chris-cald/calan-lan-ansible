@@ -55,6 +55,14 @@ The builder requires the explicit immutable `kernel_package_image`; it never
 infers a stock package. Match its actual embedded signing identity to the GRID
 module and verify native package platform/SPDX metadata before image assembly.
 
+The build record must include distinct immutable `bootstrap_installer_image`
+and final `installer_image` references. Bootstrap contains the same trusted
+kernel and GRID modules plus QEMU agent, without the GPU toolkit. Require full
+native Talos health and authenticated disk-only cold boot before mdev attachment;
+then upgrade to the final toolkit image and require full native health again.
+GPU-dependent toolkit services must not create a circular pre-mdev readiness
+gate, and readiness checks must not be weakened to bypass it.
+
 The protected forks must implement the bounded `vgpu-kernel`, `vgpu-extension`,
 and `vgpu-imager` make targets documented in
 [`talos/vgpu-extension/README.md`](../talos/vgpu-extension/README.md). It still

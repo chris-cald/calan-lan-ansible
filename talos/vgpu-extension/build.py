@@ -30,7 +30,7 @@ BUILD_REQUIRED = {
     "extension_output_path",
     "kernel_package_image",
 }
-OUTPUT_REQUIRED = {"kernel_image", "extension_image", "installer_image"}
+OUTPUT_REQUIRED = {"kernel_image", "extension_image", "installer_image", "bootstrap_installer_image"}
 REQUIRED_TALOS_EXTENSIONS = ("siderolabs/qemu-guest-agent", "nvidia-container-toolkit")
 
 
@@ -88,6 +88,8 @@ def validate_result(result: dict[str, object]) -> None:
         value = result[field]
         if not isinstance(value, str) or not DIGEST_REF.fullmatch(value):
             raise ValueError(f"{field} must be an immutable OCI digest reference")
+    if str(result["bootstrap_installer_image"]).rsplit("@", 1)[1] == str(result["installer_image"]).rsplit("@", 1)[1]:
+        raise ValueError("bootstrap_installer_image must not alias the final installer digest")
     extension_image = result["extension_image"]
     if isinstance(extension_image, str) and PUBLIC_NVIDIA_EXTENSION.search(extension_image):
         raise ValueError("extension_image must be a GRID/vGPU extension, not the public NVIDIA extension")
@@ -99,6 +101,9 @@ def validate_result(result: dict[str, object]) -> None:
     extensions = contract.get("required_extensions")
     if not isinstance(extensions, list) or not set(REQUIRED_TALOS_EXTENSIONS).issubset(extensions):
         raise ValueError("build_contract is missing required Talos extensions")
+    bootstrap = contract.get("bootstrap_required_extensions")
+    if not isinstance(bootstrap, list) or set(bootstrap) != {"siderolabs/qemu-guest-agent", "grid-kmod-nvidia"}:
+        raise ValueError("bootstrap_required_extensions must contain only GRID and QEMU, without GPU toolkit")
     serial = contract.get("serial_console_args")
     if not isinstance(serial, list) or not {"console=tty0", "console=ttyS0,115200"}.issubset(serial):
         raise ValueError("build_contract is missing the Proxmox serial console arguments")

@@ -91,9 +91,11 @@ def build_result(extension_image: str = "registry.example.invalid/calan/grid:v1@
         "kernel_image": "registry.example.invalid/calan/kernel:v1@sha256:" + "1" * 64,
         "extension_image": extension_image,
         "installer_image": "registry.example.invalid/calan/installer:v1@sha256:" + "3" * 64,
+        "bootstrap_installer_image": "registry.example.invalid/calan/installer:v1-bootstrap@sha256:" + "5" * 64,
         "build_contract": {
             "platform": "linux/amd64",
             "required_extensions": ["siderolabs/qemu-guest-agent", "nvidia-container-toolkit"],
+            "bootstrap_required_extensions": ["siderolabs/qemu-guest-agent", "grid-kmod-nvidia"],
             "serial_console_args": ["console=tty0", "console=ttyS0,115200"],
         },
     }
@@ -108,6 +110,25 @@ def test_builder_rejects_public_nvidia_extension_outputs() -> None:
         assert "GRID/vGPU" in str(error)
     else:
         raise AssertionError("public NVIDIA extension output was accepted")
+
+
+def test_builder_requires_a_distinct_bootstrap_installer_without_toolkit() -> None:
+    builder = load_builder()
+    for invalid in ("absent", "same-digest", "toolkit"):
+        result = build_result()
+        if invalid == "absent":
+            result.pop("bootstrap_installer_image")
+        elif invalid == "same-digest":
+            result["bootstrap_installer_image"] = "registry.example.invalid/calan/installer:alias@sha256:" + "3" * 64
+        else:
+            result["build_contract"]["bootstrap_required_extensions"].append("nvidia-container-toolkit")
+        try:
+            builder.validate_result(result)
+        except ValueError as error:
+            assert "bootstrap" in str(error)
+        else:
+            raise AssertionError("unsafe bootstrap installer contract was accepted: " + invalid)
+    builder.validate_result(build_result())
 
 
 def test_builder_requires_serial_provenance_from_the_protected_imager() -> None:
@@ -219,6 +240,7 @@ def test_flux_gpu_fixture_has_a_suspended_opt_in_kustomization() -> None:
 if __name__ == "__main__":
     test_builder_requires_pinned_forks_and_records_immutable_outputs()
     test_builder_rejects_public_nvidia_extension_outputs()
+    test_builder_requires_a_distinct_bootstrap_installer_without_toolkit()
     test_builder_requires_serial_provenance_from_the_protected_imager()
     test_builder_dry_run_validates_the_protected_build_contract()
     test_provision_accepts_flat_or_grouped_ipv4_outputs()
