@@ -194,7 +194,10 @@ AI and video workloads.
   object and Git's explicit-empty expected-ref lease (atomic create-only, no
   existing-ref overwrite). Focused/broader checks pass; exact-SHA resumption stays
   read-only. Full native evidence binds the exact signed commit. Publication
-  remains held until final review and clean committed checkpoint.
+  passed final independent review and clean checkpoint validation. The scoped
+  App publisher then created only the isolated source branch using the immutable
+  object and absent-ref lease; branch readback and provider-valid signature pass.
+  Protected source-pin advancement and staged-image rebuilding remain pending.
 - Later authority is recorded: use an isolated disposable GitOps branch and a
   repository-scoped read-only Flux key, with production branches unchanged;
   claim Plex to the approved Plex Pass account through fresh private intake only
@@ -213,7 +216,8 @@ AI and video workloads.
   `publisher-github-app.json`, `fork-source-policy-body-amend.json`,
   `fork-source-native-conformance.json`, `source-release-security-green.json`
   and `source-publication-atomic-green.json` cover the new authority/source gates;
-  source publication and protected source-pin advancement remain unproven.
+  `fork-source-publisher-publication.json` proves scoped atomic source publication;
+  protected source-pin advancement and staged-image rebuilding remain pending.
   Full native
   health, disk-only cold boot, mdev, Flux, MetalLB, Plex endpoint/GPU allocation,
   actual NVIDIA transcoding and final guarded idempotence are not accepted.
