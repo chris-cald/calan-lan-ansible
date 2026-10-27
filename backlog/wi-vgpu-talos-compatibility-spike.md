@@ -61,10 +61,14 @@ AI and video workloads.
   `read:packages` and can read all three required immutable artifact digests.
   The credential and its native Talos auth document remain outside the checkout.
   No builder credential was copied and no artifact visibility was changed.
-  Authenticated installed-disk Talos remains unproven.
+  Authenticated installed-disk Talos is now proven; complete native health and
+  disk-only cold-boot acceptance remain pending.
 - Follow-up Babysitter run: `01M5WJP6RNWRE7V9GE3F59WCG2`. Evidence remains
   outside the checkout; the work item stays active until every real gate passes.
-- Reproduction: authenticated API fails twice with unknown TLS authority, while
+
+### Historical diagnosis
+
+- Initial reproduction: authenticated API fails twice with unknown TLS authority, while
   maintenance mode is ready. Runtime is the stock installer and the target disk
   has no discovered partitions. Installed custom-kernel boot is not yet proven.
 - Confirmed diagnostic defect: bidirectional socat exits on non-interactive
@@ -109,6 +113,51 @@ AI and video workloads.
   results. See `dedicated-token-scope.json` and `dedicated-pull-artifacts.json`.
 - The full offline matrix currently reports unrelated missing PKI coverage;
   all directly relevant vGPU, Talos, runbook and safe-sudo contracts pass.
+
+### Latest validated state
+
+- The rebuilt actual installer embeds the approved trusted kernel and retains
+  serial/metal arguments and effective module-signature enforcement. Independent
+  inspection verifies both diagnostic ISO payloads against that same kernel.
+- On the same disposable VM, custom-kernel-only and kernel-plus-GRID maintenance
+  boots pass real serial, QEMU-agent-only discovery, API, extension and kernel
+  checks. The installed authenticated API now succeeds, with EFI/STATE and four
+  disk partitions; the active kernel lacks the maintenance ISO halt flag.
+- Strict native health identifies a real sequencing cycle, not memory pressure:
+  `boot/startEverything/startAllServices` waits for NVIDIA CDI/persistence
+  services whose driver prerequisite cannot initialize before mdev attachment.
+  The single Kubernetes node and all seven core pods are Ready. This does not
+  substitute for full native health or cold-boot acceptance.
+- Operator decision: preserve strict full health before mdev. Build a bootstrap
+  installer with the unchanged trusted kernel, GRID and QEMU but no GPU toolkit;
+  after disk-only cold proof and mdev attachment, upgrade to the complete toolkit
+  image and require full native health again. Do not weaken the readiness gate.
+- Public CLI regression reproduced the native kubeconfig-directory export bug;
+  commit `3cdb576` fixes it. Focused and relevant broader checks pass, and native
+  export validates a protected regular file for the same node. An earlier empty
+  diagnostic path was contained: the untracked export moved outside Git, local
+  directory access was restored, and both ambient read-only probes were excluded
+  from evidence. No Kubernetes mutation occurred and tracked files were unchanged.
+- Commit `32cb3bf` requires distinct immutable bootstrap/final installer digests
+  and the bootstrap GRID/QEMU-only composition. Native producer red-green checks
+  prove both profiles and actual receipt writing. Staged lifecycle selection and
+  post-mdev toolkit activation still need wiring and real runtime validation.
+- Native source commit `2eb1690` is on an isolated source branch, has a
+  GitHub-verified signature, canonical author DCO and exactly the tested source
+  tree. Unchanged native conformance fails only `GPG Identity`: its inherited
+  policy trusts Siderolabs organization maintainers. The operator-owned signer
+  is not accepted by that policy. No policy was changed, no signing identity was
+  created, no staged images were published, and the protected source pin remains
+  unchanged. An explicit signer/trust-scope decision is required before continuing.
+- Later authority is recorded: use an isolated disposable GitOps branch and a
+  repository-scoped read-only Flux key, with production branches unchanged;
+  claim Plex to the approved Plex Pass account through fresh private intake only
+  when ready. No claim credential has been requested early.
+- Current sanitized passing evidence is indexed by
+  `current-passing-evidence.json`; `native-source-policy-boundary.json` records
+  the active authority boundary. Acceptance remains incomplete. Full native
+  health, disk-only cold boot, mdev, Flux, MetalLB, Plex endpoint/GPU allocation,
+  actual NVIDIA transcoding and final guarded idempotence are not accepted.
 
 ## Dependencies
 
