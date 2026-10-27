@@ -176,8 +176,25 @@ AI and video workloads.
   public homepage as the inactive hook URL; no listener, event or permission is
   added. Red/green and broader offline checks pass. The separately reviewed token
   boundary now rejects 3,601 seconds, enforcing the approved one-hour maximum.
-  Native provider acceptance and the App publisher remain unproven; reopen only
-  after review/checkpoint validation. Private auth-runtime state stays outside Git.
+  Corrected native provider registration and one-repository App token checks now
+  pass, resolving the original rejected-form path. Private auth-runtime state
+  stays outside Git.
+- Fork identity mapping passed the actual baseline-preserving offline contract.
+  Native GPG Identity/GPG/DCO checks pass with the new authority. An unpublished
+  source commit lacking the required body was preserved under a local ref, then
+  corrected without changing its tree; full native conformance now passes.
+  Review findings were reproduced before fixes: optimized Python accepted a
+  weakened policy, and a wrong signer's output could mention the expected key.
+  Explicit exception gates and parsed `VALIDSIG` signer/primary matching now
+  pass optimized regressions plus real current-source re-verification. The
+  signed source tree is unchanged. Final static review confirmed those fixes
+  and identified publication races: mutable `HEAD` must not replace the verified
+  object, and a concurrently created ref must not be fast-forwarded. Both were
+  reproduced with offline native Git repositories, then fixed using the bound
+  object and Git's explicit-empty expected-ref lease (atomic create-only, no
+  existing-ref overwrite). Focused/broader checks pass; exact-SHA resumption stays
+  read-only. Full native evidence binds the exact signed commit. Publication
+  remains held until final review and clean committed checkpoint.
 - Later authority is recorded: use an isolated disposable GitOps branch and a
   repository-scoped read-only Flux key, with production branches unchanged;
   claim Plex to the approved Plex Pass account through fresh private intake only
@@ -193,6 +210,10 @@ AI and video workloads.
   restoration. App defect evidence is in `publisher-app-required-url-red.json`,
   `publisher-app-required-url-green.json`, `publisher-app-exact-hour-red.json`
   and `publisher-app-corrected-broader.json`. Acceptance remains incomplete.
+  `publisher-github-app.json`, `fork-source-policy-body-amend.json`,
+  `fork-source-native-conformance.json`, `source-release-security-green.json`
+  and `source-publication-atomic-green.json` cover the new authority/source gates;
+  source publication and protected source-pin advancement remain unproven.
   Full native
   health, disk-only cold boot, mdev, Flux, MetalLB, Plex endpoint/GPU allocation,
   actual NVIDIA transcoding and final guarded idempotence are not accepted.
