@@ -4,6 +4,7 @@
 import hashlib
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -161,6 +162,9 @@ class VgpuE2ERunbookTests(unittest.TestCase):
             log = temp / "commands.log"
             state = temp / "state"
             state.mkdir()
+            private_kubeconfig = temp / "private kubeconfig"
+            private_kubeconfig.write_text("fixture client configuration\n")
+            private_kubeconfig.chmod(0o600)
             for name in ("ansible-playbook", "tofu", "talosctl", "podman"):
                 self._fake(fake_bin / name, '#!/usr/bin/env bash\nprintf "%s %s %s\\n" "$(basename "$0")" "${ANSIBLE_INJECT_FACTS_AS_VARS:-}" "$*" >> "$VGPU_FAKE_LOG"\nif [[ "$(basename "$0")" == tofu && "$*" == *console* ]]; then read -r query; [[ "$query" == *api_token* ]] && echo token || echo https://pve.example/api2/json; fi\nif [[ "$(basename "$0")" == ansible-playbook && "${VGPU_FAKE_FAIL_HOST:-0}" == 1 && "$*" == *proxmox_vgpu_host_apply=true* ]]; then exit 42; fi\n')
             self._fake(fake_bin / "curl", '#!/usr/bin/env bash\nprintf "curl %s\\n" "$*" >> "$VGPU_FAKE_LOG"\necho 200\n')
@@ -187,6 +191,7 @@ class VgpuE2ERunbookTests(unittest.TestCase):
             self._fake(
                 fake_bin / "python3",
                 "#!/usr/bin/env bash\nprintf 'python3 %s\\n' \"$*\" >> \"$VGPU_FAKE_LOG\"\n"
+                "if [[ \"$1\" == - && \"${2:-}\" == \"$VGPU_RUN_DIRECTORY/vgpu-e2e.env\" ]]; then exec \"$VGPU_REAL_PYTHON\" \"$@\"; fi\n"
                 "if [[ \"$*\" == *resolve_talos_iso.py* ]]; then mkdir -p \"$(dirname \"$TALOS_INSTALLER_ISO\")\"; : >\"$TALOS_INSTALLER_ISO\"; fi\n"
                 "if [[ \"$*\" == *template.py* ]]; then mkdir -p \"$(dirname \"$TALOS_TEMPLATE_ID_FILE\")\"; echo 8000 >\"$TALOS_TEMPLATE_ID_FILE\"; echo 9000 >\"$VGPU_TEST_VM_ID_FILE\"; fi\n"
                 "if [[ \"$*\" == *provision.py* && \"$*\" == *--apply* && \"$*\" != *--verify-maintenance-api* && \"$*\" != *--verify-installed-disk-boot* ]]; then\n"
@@ -195,8 +200,11 @@ class VgpuE2ERunbookTests(unittest.TestCase):
                 "export PVE_NODE=stub-pve\nexport VGPU_VM_ID=9000\nexport TALOS_TEMPLATE_VM_ID=8000\n"
                 "export VGPU_MDEV_UUID=00000000-0000-0000-0000-000000000001\n"
                 "export VGPU_PARENT_PCI_DEVICE=0000:01:00.0\nexport TALOSCONFIG=/tmp/talosconfig\n"
-                "export KUBECONFIG=/tmp/kubeconfig\nexport TALOS_ENDPOINT=192.0.2.44\n"
-                "export TALOS_NODE=192.0.2.44\nexport K8S_NODE=stub-node\nEOF\nfi\n",
+                "export TALOS_ENDPOINT=192.0.2.44\n"
+                "export TALOS_NODE=192.0.2.44\nexport K8S_NODE=stub-node\nEOF\n"
+                "  printf 'export KUBECONFIG=%q\\n' \"${VGPU_FAKE_KUBECONFIG-}\" >>\"$VGPU_RUN_DIRECTORY/vgpu-e2e.env\"\n"
+                "  printf '%s\\n' 'printf loaded >\"$VGPU_FAKE_STATE/record-sourced\"' >>\"$VGPU_RUN_DIRECTORY/vgpu-e2e.env\"\n"
+                "fi\n",
             )
             self._fake(
                 fake_bin / "flux",
@@ -256,6 +264,8 @@ class VgpuE2ERunbookTests(unittest.TestCase):
                 "PATH": f"{fake_bin}:{os.environ['PATH']}",
                 "VGPU_FAKE_LOG": str(log),
                 "VGPU_FAKE_STATE": str(state),
+                "VGPU_FAKE_KUBECONFIG": str(private_kubeconfig),
+                "VGPU_REAL_PYTHON": sys.executable,
                 "VGPU_E2E_NONINTERACTIVE": "1",
                 "VGPU_E2E_AUTO_APPROVE": "1",
                 "VGPU_E2E_ASK_BECOME_PASS": "0",
@@ -272,6 +282,10 @@ class VgpuE2ERunbookTests(unittest.TestCase):
             commands = log.read_text()
             self.assertIn("safe-sudo host-kernel-release", commands)
             self.assertIn("flux bootstrap git", commands)
+            self.assertIn("--upgrade-installer final", commands)
+            self.assertLess(commands.index("--verify-installed-disk-boot"), commands.index("--upgrade-installer final"))
+            self.assertLess(commands.index("/proc/driver/nvidia/version"), commands.index("--upgrade-installer final"))
+            self.assertLess(commands.index("--upgrade-installer final"), commands.index("flux bootstrap git"))
             self.assertIn("flux reconcile kustomization vgpu-test", commands)
             self.assertIn("flux reconcile kustomization metallb-config", commands)
             self.assertIn("flux reconcile kustomization plex", commands)
@@ -292,6 +306,40 @@ class VgpuE2ERunbookTests(unittest.TestCase):
             self.assertFalse((temp / "unlock.yml").exists())
             self.assertIn("safe-sudo mdevctl-list-parents", commands)
             self.assertIn("safe-sudo mdevctl-types", commands)
+
+            empty_kubeconfig = temp / "empty-kubeconfig"
+            empty_kubeconfig.touch()
+            empty_kubeconfig.chmod(0o600)
+            public_kubeconfig = temp / "public-kubeconfig"
+            public_kubeconfig.write_text("fixture client\n")
+            public_kubeconfig.chmod(0o644)
+            linked_kubeconfig = temp / "linked-kubeconfig"
+            linked_kubeconfig.symlink_to(private_kubeconfig)
+            separated_kubeconfig = temp / f"client{os.pathsep}alternate"
+            separated_kubeconfig.write_text("fixture client\n")
+            separated_kubeconfig.chmod(0o600)
+            invalid_kubeconfigs = {
+                "empty-value": "", "relative": "relative-kubeconfig",
+                "missing": str(temp / "missing-kubeconfig"), "directory": str(temp),
+                "empty-file": str(empty_kubeconfig), "public": str(public_kubeconfig),
+                "symlink": str(linked_kubeconfig),
+                "path-list": f"{private_kubeconfig}:{private_kubeconfig}",
+                "existing-path-separator-filename": str(separated_kubeconfig),
+            }
+            for label, invalid in invalid_kubeconfigs.items():
+                with self.subTest(kubeconfig=label):
+                    log.write_text("")
+                    sourced = state / "record-sourced"
+                    sourced.unlink(missing_ok=True)
+                    rejected = subprocess.run(
+                        ["bash", SCRIPT, "--env", str(env_file)], cwd=ROOT,
+                        env=env | {"VGPU_FAKE_KUBECONFIG": invalid, "KUBECONFIG": str(private_kubeconfig)},
+                        capture_output=True, text=True,
+                    )
+                    self.assertFalse(sourced.exists(), "invalid KUBECONFIG record must not be sourced/exported")
+                    self.assertNotEqual(rejected.returncode, 0)
+                    self.assertIn("KUBECONFIG", rejected.stderr)
+                    self.assertNotIn("kubectl ", log.read_text())
 
             no_provider_env = temp / "runbook-no-provider.env"
             no_provider_env.write_text(

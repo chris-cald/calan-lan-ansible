@@ -993,6 +993,30 @@ elif [[ -n "$VGPU_SECRETS" ]]; then
 fi
 run "${provision_args[@]}"
 [[ -r "$VGPU_RUN_DIRECTORY/vgpu-e2e.env" ]] || fail "Talos lifecycle did not create $VGPU_RUN_DIRECTORY/vgpu-e2e.env"
+# Validate the generated value before source can export it; never use ambient context.
+python3 - "$VGPU_RUN_DIRECTORY/vgpu-e2e.env" "$REPO" <<'PY' || fail "KUBECONFIG must name one nonempty absolute private regular file outside the checkout."
+import os
+import shlex
+import stat
+import sys
+from pathlib import Path
+
+try:
+    values = [token.split("=", 1)[1] for token in shlex.split(Path(sys.argv[1]).read_text(), comments=True) if token.startswith("KUBECONFIG=")]
+    if len(values) != 1 or not values[0] or os.pathsep in values[0]:
+        raise ValueError("one explicit kubeconfig is required")
+    path = Path(values[0])
+    metadata = path.stat()
+    valid = (
+        path.is_absolute() and not path.is_symlink()
+        and stat.S_ISREG(metadata.st_mode) and metadata.st_size > 0
+        and not metadata.st_mode & 0o077 and os.access(path, os.R_OK)
+        and not path.resolve().is_relative_to(Path(sys.argv[2]).resolve())
+    )
+except (OSError, ValueError):
+    valid = False
+sys.exit(0 if valid else 1)
+PY
 # The lifecycle helper owns these generated values.
 # shellcheck disable=SC1090,SC1091
 source "$VGPU_RUN_DIRECTORY/vgpu-e2e.env"
@@ -1020,6 +1044,18 @@ run talosctl --talosconfig "$TALOSCONFIG" --endpoints "$TALOS_ENDPOINT" --nodes 
 KUBERNETES_CHECKPOINT_REACHED=1
 run talosctl --talosconfig "$TALOSCONFIG" --nodes "$TALOS_NODE" get extensions
 run talosctl --talosconfig "$TALOSCONFIG" --nodes "$TALOS_NODE" read /proc/driver/nvidia/version
+
+header "upgrade the GPU-backed guest to the final toolkit installer"
+confirm_mutation 'Upgrade only the disposable Talos VM to the final toolkit installer while preserving cluster state?'
+run python3 talos/vgpu-extension/provision.py \
+  --tofu-state "$VGPU_TOFU_STATE" \
+  --run-directory "$VGPU_RUN_DIRECTORY" \
+  --build-record "$VGPU_BUILD_RECORD" \
+  --proxmox-ssh-target "$PROXMOX_SSH_TARGET" \
+  --talosconfig "$TALOSCONFIG" \
+  --upgrade-installer final \
+  --apply \
+  --confirmation apply-disposable-vgpu-talos
 
 header "bootstrap Flux when absent"
 if flux get sources git "$FLUX_SOURCE_NAME" -n "$FLUX_NAMESPACE"; then

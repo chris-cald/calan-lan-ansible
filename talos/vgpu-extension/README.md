@@ -126,8 +126,9 @@ python3 talos/vgpu-extension/provision.py \
 With no join inputs, the helper uses the one DHCP IPv4 address reported by the
 agent, creates `secrets.yaml` only when it is absent (or accepts a protected
 `--secrets /path/to/secrets.yaml` input), generates a one-node Talos
-configuration using the immutable installer, bootstraps it, fetches a
-kubeconfig, and writes `vgpu-e2e.env` with mode `0600`. Native kubeconfig export
+configuration using immutable `bootstrap_installer_image`, bootstraps it,
+fetches a kubeconfig, and writes `vgpu-e2e.env` with mode `0600`. Both bootstrap
+and final installer digests must be present and distinct. Native kubeconfig export
 receives the protected run **directory**; the recorded `KUBECONFIG` names its
 regular `kubeconfig` file, not a directory or an empty/ambient context.
 
@@ -148,8 +149,57 @@ python3 talos/vgpu-extension/provision.py \
 
 The join machine config must already use DHCP and the existing cluster's
 secrets. The helper fails rather than guessing among multiple DHCP addresses
-or Kubernetes nodes. Source the generated run record only after it completes:
+or Kubernetes nodes. The guarded runbook validates the generated `KUBECONFIG`
+value before sourcing/exporting the record: exactly one nonempty absolute path
+to a readable, nonempty private regular file outside the checkout, not a symlink
+or a path list, including an existing filename containing the platform's path-list
+separator. It neither falls back to ambient context nor repairs permissions.
+Manual callers must make the same check before exporting or probing Kubernetes.
+
+### State-preserving installed-node upgrades
+
+Do not repeat configuration generation/application, cluster bootstrap, reset or
+installation to diagnose an already installed node. Use the existing protected
+state, run directory and client configuration with an explicit upgrade profile:
 
 ```sh
-source /protected/vgpu-test-run/vgpu-e2e.env
+python3 talos/vgpu-extension/provision.py \
+  --tofu-state "$VGPU_TOFU_STATE" \
+  --run-directory "$VGPU_RUN_DIRECTORY" \
+  --build-record "$VGPU_BUILD_RECORD" \
+  --talosconfig "$TALOSCONFIG" \
+  --proxmox-ssh-target '<protected-Proxmox-target>' \
+  --upgrade-installer bootstrap
 ```
+
+Inspect that dry run first. Mutation additionally requires `--apply` and
+`--confirmation apply-disposable-vgpu-talos`; a nonempty run directory does not
+need `--force` for this mode. The client configuration must already be a
+nonempty private regular non-symlink file; the explicit hypervisor target refreshes
+the VM address only through its QEMU agent. Upgrade mode rejects generation/join
+inputs and verification modes and never generates, applies or bootstraps config,
+resets the node, or exports replacement client credentials.
+
+Bootstrap recovery requires authenticated API access but may repair the known
+pre-GPU toolkit health cycle. Native `talosctl upgrade --wait` uses a powercycle;
+then the helper rechecks the agent address, authenticated version and full native
+health. Preserve the same cluster secrets, disk state, kernel/GRID identity and
+existing registry configuration. Do not attach mdev until full bootstrap health
+and authenticated disk-only cold boot are independently proven; a boot order
+that still permits installer fallback is insufficient.
+
+Only after mdev attachment, use `--upgrade-installer final`. It additionally
+requires full pre-upgrade health and native NVIDIA driver evidence before
+mutation, then the same strict post-upgrade checks. The runbook places this
+upgrade before Flux. Neither profile weakens readiness or substitutes Kubernetes
+Ready status for native Talos health.
+
+After successful health, the helper atomically publishes a mode-`0600`
+`talos-upgrade-<profile>.json` receipt in the protected run directory. Initial
+output links/input aliases are rejected before probes; a destination link
+appearing during upgrade cannot overwrite preserved credentials. The receipt
+records the selected immutable image and health success, not a rollback or an
+idempotence proof. A later receipt-write failure does not undo an already
+completed native upgrade: stop and diagnose, preserving partial evidence.
+Rollback requires a separately recorded, protected operator checkpoint; no
+snapshot or automatic rollback is inferred or created.

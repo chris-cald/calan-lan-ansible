@@ -63,6 +63,24 @@ then upgrade to the final toolkit image and require full native health again.
 GPU-dependent toolkit services must not create a circular pre-mdev readiness
 gate, and readiness checks must not be weakened to bypass it.
 
+The lifecycle CLI selects bootstrap for new generated configurations. Recover an
+installed node with its existing protected state/client configuration and
+`--upgrade-installer bootstrap`; activate toolkit with `--upgrade-installer final`
+only after mdev. Both modes remain dry-run by default and require the existing
+typed apply confirmation. They use native state-preserving powercycle upgrades,
+not configuration reapplication, bootstrap, reset or reinstall. Final mode checks
+full pre-health and NVIDIA driver initialization before mutation; both modes
+require authenticated version and full native health afterward. Read the
+[lifecycle contract](../talos/vgpu-extension/README.md#state-preserving-installed-node-upgrades)
+for input, private-receipt and rollback limits.
+
+Before exporting the generated record or probing Kubernetes, validate its
+explicit `KUBECONFIG` as one nonempty absolute readable private regular nonempty
+file outside the checkout. Reject links, path lists and ambient-context fallback;
+do not chmod an invalid path as a repair. Passing offline checks or recording a
+successful upgrade receipt does not prove disk-only cold boot, staged artifact
+payload identity, GPU allocation, Plex transcoding or end-to-end idempotence.
+
 The protected forks must implement the bounded `vgpu-kernel`, `vgpu-extension`,
 and `vgpu-imager` make targets documented in
 [`talos/vgpu-extension/README.md`](../talos/vgpu-extension/README.md). It still

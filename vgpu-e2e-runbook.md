@@ -114,6 +114,12 @@ Success: the non-secret output contains VM, mdev profile, PCI, Proxmox node, and
 
 [Talos lifecycle]
 
+New generated configurations select the distinct immutable bootstrap installer
+(kernel, GRID and QEMU agent, without toolkit). An already installed guest must
+use the [state-preserving upgrade mode](talos/vgpu-extension/README.md#state-preserving-installed-node-upgrades),
+not repeat the new-cluster/join/installation steps below. Neither mode may skip
+full native health to attach mdev early.
+
 Before configuration, prove the installer maintenance API without applying config:
 
 ```sh
@@ -157,11 +163,13 @@ First dry-run:
     --confirmation apply-disposable-vgpu-talos
 ```
 
-Then use only generated values:
+Use only the generated values after validation. The guarded script parses the
+record's `KUBECONFIG` before sourcing/exporting it: one nonempty absolute path to
+a readable, nonempty private regular file outside Git, with no symlink, path
+list, ambient fallback or chmod repair. Do not manually source an unchecked
+record. The following read-only checks assume that validated scope:
 
 ```sh
-  source "$VGPU_RUN_DIRECTORY/vgpu-e2e.env"
-
   talosctl --talosconfig "$TALOSCONFIG" \
     --endpoints "$TALOS_ENDPOINT" \
     --nodes "$TALOS_NODE" health --wait-timeout=10m
@@ -169,11 +177,37 @@ Then use only generated values:
   talosctl --talosconfig "$TALOSCONFIG" \
     --nodes "$TALOS_NODE" get extensions
 
-  talosctl --talosconfig "$TALOSCONFIG" \
-    --nodes "$TALOS_NODE" read /proc/driver/nvidia/version
 ```
 
-Cold reboot the configured VM and prove its installed-disk boot before attaching the selected profile. Re-plan with `-var="vgpu_mdev_attach=true"`, apply, cold reboot once more, then verify `nvidia.com/gpu` and the guest driver. `vgpu-e2e.env` is mode 0600; the helper refuses zero or multiple usable DHCP leases rather than guessing.
+Cold reboot the configured VM and independently prove authenticated disk-only
+boot before attaching the selected profile. Require an exact disk-only boot
+configuration, not merely a disk-first prefix such as `scsi0;ide2`; an attached
+installer must not remain a fallback. The strict boot-order contract and real
+cold-boot evidence are still required checkpoints, not consequences of a Ready
+node or the CLI's health verification alone.
+
+Only after that gate, re-plan with `-var="vgpu_mdev_attach=true"`, apply and cold
+reboot. Require full native bootstrap health and initialized NVIDIA driver
+before the final toolkit upgrade:
+
+```sh
+  python3 talos/vgpu-extension/provision.py \
+    --tofu-state "$VGPU_TOFU_STATE" \
+    --run-directory "$VGPU_RUN_DIRECTORY" \
+    --build-record "$VGPU_BUILD_RECORD" \
+    --talosconfig "$TALOSCONFIG" \
+    --proxmox-ssh-target "$PROXMOX_SSH_TARGET" \
+    --upgrade-installer final \
+    --apply --confirmation apply-disposable-vgpu-talos
+```
+
+Inspect the dry run without apply/confirmation flags first. The helper checks
+pre-health/driver, upgrades without replacing cluster configuration or secrets,
+then requires the same QEMU address, authenticated version and full native
+health. Only then proceed to Flux. Private success receipts are published
+atomically without following destination aliases; they do not establish
+rollback or idempotence. `vgpu-e2e.env` is mode `0600`; zero or multiple usable
+QEMU-agent addresses remain fail-closed.
 
 6. Bootstrap/reconcile Flux and run the two-pod proof
 
@@ -228,7 +262,7 @@ Success:
     - gpu-smoke-*: Completed
 - Smoke logs show GPU name and driver version.
 
-The tracked Flux workload proves device visibility via nvidia-smi; it is not a CUDA compute kernel. Add a temporary CUDA Job only if compute proof is needed.
+The tracked Flux workload proves device visibility via nvidia-smi; it is not a CUDA compute kernel. Add a temporary CUDA Job only if compute proof is needed. It also does not prove Plex GPU allocation or actual NVIDIA hardware transcoding; those remain separate required runtime gates.
 
 7. Verify MetalLB and consume the Plex claim
 
@@ -256,4 +290,4 @@ Success: MetalLB allocated one address inside the reserved pool; Plex has starte
   '
 ```
 
-Stop on a failed checkpoint. Restore the disposable VM snapshot for Talos/Flux failures; host rollback remains a protected manual operation.
+Stop on a failed checkpoint; an upgrade may already have completed even if a later health or receipt step fails. No automatic rollback is implemented. Restore a disposable VM snapshot only when a protected operator checkpoint was actually recorded and authorized; otherwise preserve state and diagnose without reinstall/reset/rebootstrap. Host rollback remains a separately protected manual operation.

@@ -140,15 +140,15 @@ AI and video workloads.
   from evidence. No Kubernetes mutation occurred and tracked files were unchanged.
 - Commit `32cb3bf` requires distinct immutable bootstrap/final installer digests
   and the bootstrap GRID/QEMU-only composition. Native producer red-green checks
-  prove both profiles and actual receipt writing. Staged lifecycle selection and
-  post-mdev toolkit activation still need wiring and real runtime validation.
-- Native source commit `2eb1690` is on an isolated source branch, has a
-  GitHub-verified signature, canonical author DCO and exactly the tested source
-  tree. Unchanged native conformance fails only `GPG Identity`: its inherited
-  policy trusts Siderolabs organization maintainers. The operator-owned signer
-  is not accepted by that policy. No policy was changed, no signing identity was
-  created, no staged images were published, and the protected source pin remains
-  unchanged. An explicit signer/trust-scope decision is required before continuing.
+  prove both profiles and actual receipt writing. At that checkpoint staged
+  lifecycle selection and post-mdev toolkit activation still needed wiring;
+  the current offline consumer checkpoint is recorded below.
+- Historical vendor-identity boundary: source commit `2eb1690` on an isolated
+  branch had a GitHub-verified signature, canonical DCO and the tested tree,
+  but unchanged native conformance failed only `GPG Identity` because it trusted
+  Siderolabs maintainers. At that point no policy, signing identity, staged image
+  or protected source pin changed; explicit fork-owned trust authority was
+  required. Preserve that failed checkpoint, not vendor-delegation acceptance.
 - The operator authorized fork-owned source authority, not a GPG/DCO exception;
   only the fork identity allowlist may change. An isolated encrypted RSA4096
   source key with one-year expiry now passes native custody and signature checks.
@@ -197,7 +197,8 @@ AI and video workloads.
   passed final independent review and clean checkpoint validation. The scoped
   App publisher then created only the isolated source branch using the immutable
   object and absent-ref lease; branch readback and provider-valid signature pass.
-  Protected source-pin advancement and staged-image rebuilding remain pending.
+  The protected source pin was subsequently advanced and validated as recorded
+  below; staged-image rebuilding and runtime recovery remain pending.
 - Later authority is recorded: use an isolated disposable GitOps branch and a
   repository-scoped read-only Flux key, with production branches unchanged;
   claim Plex to the approved Plex Pass account through fresh private intake only
@@ -206,8 +207,9 @@ AI and video workloads.
   `current-passing-evidence.json`; `native-source-policy-boundary.json` and
   `policy-authority-boundary.json` preserve the original authority boundary.
   `publisher-signing-key-mint.json`, `publisher-public-membership-passing.json`
-  and `publisher-authority-current-state.json` record partial fork-owned
-  authority progress, not source-policy acceptance.
+  and `publisher-authority-current-state.json` preserve authority provisioning
+  history; source-policy acceptance is established by the later native
+  conformance and scoped-publication receipts, not those early checkpoints.
   `publisher-public-key-registration.json` and
   `publisher-owner-gpg-scope-cleanup.json` prove public-key discovery and privilege
   restoration. App defect evidence is in `publisher-app-required-url-red.json`,
@@ -217,10 +219,59 @@ AI and video workloads.
   `fork-source-native-conformance.json`, `source-release-security-green.json`
   and `source-publication-atomic-green.json` cover the new authority/source gates;
   `fork-source-publisher-publication.json` proves scoped atomic source publication;
-  protected source-pin advancement and staged-image rebuilding remain pending.
+  `staged-source-pin-validation.json` proves the later protected source-pin
+  advancement. Staged-image rebuilding and runtime recovery remain pending.
   Full native
   health, disk-only cold boot, mdev, Flux, MetalLB, Plex endpoint/GPU allocation,
   actual NVIDIA transcoding and final guarded idempotence are not accepted.
+
+### Current staged-lifecycle checkpoint
+
+- The protected manifest changed only its source revision to the verified
+  published commit `b6d7c6040472c4bc26b81924166f8a689f04fb1f`; compatibility
+  validation and builder dry-run pass. Kernel/GRID image inputs, key bytes and
+  effective signature enforcement are unchanged. No staged images were built.
+- The lifecycle consumer now selects immutable bootstrap by default and has
+  explicit bootstrap/final installed-node upgrade modes. Existing protected
+  client config and QEMU-agent scope are required; upgrades never generate or
+  apply cluster config, bootstrap, reset or export replacement credentials.
+  Both require authenticated post-version/full health; final additionally
+  requires full pre-health and native NVIDIA driver evidence before mutation.
+  Runbook final activation is ordered after mdev and before Flux.
+- Receipt safety was reproduced before fixes: six initial aliases and two
+  links appearing after preflight actually overwrote protected client bytes in
+  offline fixtures. Preflight alias rejection plus private atomic publication
+  now preserve config, output regular mode-`0600` receipts and pass independent
+  read-only review. This records success, not rollback of a completed upgrade.
+- Eight invalid kubeconfig record values originally reached source/export.
+  Final review additionally reproduced an existing private filename containing
+  the path-list separator: file metadata alone did not establish single-client
+  semantics. Explicit separator rejection now passes the ninth invalid case.
+  All nine fail before record loading or Kubernetes probes, including with a
+  valid ambient context; the valid private path with spaces remains accepted.
+  The focused boundary, 22 lifecycle tests, all 9 runbook tests, builder/stack
+  contracts, Bash syntax and diff checks pass in a clean execution environment.
+  All four local Markdown links and two anchors across the four changed documents
+  validate. The earlier host-target documentation-contract failure is retained;
+  corrected documentation passes the unchanged stack contract. The unrelated
+  full-matrix PKI coverage failure has not been waived or claimed green.
+- Controller-only orchestration repair commit `490dead` passed four native
+  tests and independent review. After operator reload, a real SDK-generated
+  continuation executed the read-only canary on the same approved run. No
+  target operation or deployment gate was performed by that proof.
+- Sanitized passing receipts: `staged-source-pin-validation.json`,
+  `staged-upgrade-receipt-alias-green.json`,
+  `staged-upgrade-receipt-race-green-broader.json`,
+  `runbook-kubeconfig-pre-source-green-broader.json`,
+  `staged-lifecycle-final-offline-validation.json`,
+  `staged-lifecycle-final-review-resolution.json` and
+  `controller-autocontinuation-live-proof.json`. Failure receipts are retained.
+  Full staged-consumer review and separator-fix verification are clear; this
+  checkpoint is an offline safety result, not deployment acceptance. Staged
+  payload inspection, restored full native health, exact disk-only cold boot,
+  mdev, final toolkit/full health, Flux,
+  MetalLB, Plex endpoint/GPU allocation, actual NVIDIA transcoding and final
+  guarded idempotence remain unaccepted.
 
 ## Dependencies
 

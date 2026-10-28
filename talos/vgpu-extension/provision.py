@@ -12,6 +12,7 @@ import shlex
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 from typing import Any
@@ -275,15 +276,20 @@ def tofu_handoff(tofu_directory: Path, state: Path) -> dict[str, Any]:
     return output
 
 
-def build_details(record: Path) -> tuple[str, str]:
+def build_details(record: Path, profile: str = "bootstrap") -> tuple[str, str]:
     build = json.loads(record.read_text())
     image = build.get("outputs", {}).get("installer_image", "")
+    bootstrap = build.get("outputs", {}).get("bootstrap_installer_image", "")
     talos_version = build.get("manifest", {}).get("talos_version", "")
     if not isinstance(image, str) or not DIGEST_REF.fullmatch(image):
         raise ValueError("protected build record has no immutable installer_image")
+    if not isinstance(bootstrap, str) or not DIGEST_REF.fullmatch(bootstrap) or bootstrap.rsplit("@", 1)[-1] == image.rsplit("@", 1)[-1]:
+        raise ValueError("protected build record needs a distinct immutable bootstrap_installer_image")
     if not isinstance(talos_version, str) or not talos_version:
         raise ValueError("protected build record has no talos_version")
-    return image, talos_version
+    if profile not in {"bootstrap", "final"}:
+        raise ValueError("choose bootstrap or final installer profile")
+    return (bootstrap if profile == "bootstrap" else image), talos_version
 
 
 def kubernetes_node(kubeconfig: Path, address: str, apply: bool) -> str:
@@ -318,6 +324,7 @@ def main() -> int:
     parser.add_argument("--force", action="store_true")
     parser.add_argument("--verify-maintenance-api", action="store_true")
     parser.add_argument("--verify-installed-disk-boot", action="store_true")
+    parser.add_argument("--upgrade-installer", choices=("bootstrap", "final"))
     args = parser.parse_args()
 
     for name, path in (("tofu state", args.tofu_state), ("run directory", args.run_directory), ("build record", args.build_record)):
@@ -339,7 +346,21 @@ def main() -> int:
     if args.join_machine_config and args.registry_auth_file:
         raise ValueError("registry auth must already be included in the supplied join config")
     verification = args.verify_maintenance_api or args.verify_installed_disk_boot
-    if args.apply and not verification and args.run_directory.exists() and any(args.run_directory.iterdir()) and not args.force:
+    if args.upgrade_installer:
+        if verification or args.secrets or args.join_machine_config:
+            raise ValueError("upgrade mode cannot generate, join or select a verification mode")
+        if not args.talosconfig or args.talosconfig.is_symlink() or not args.talosconfig.is_file() or args.talosconfig.stat().st_mode & 0o077 or not args.talosconfig.stat().st_size:
+            raise ValueError("upgrade mode requires a nonempty private regular --talosconfig file")
+        if not args.proxmox_ssh_target:
+            raise ValueError("upgrade mode requires explicit --proxmox-ssh-target for QEMU-agent scope")
+        receipt = args.run_directory / f"talos-upgrade-{args.upgrade_installer}.json"
+        if (
+            receipt.is_symlink()
+            or (receipt.exists() and (not receipt.is_file() or receipt.stat().st_nlink != 1))
+            or receipt.resolve() in {path.resolve() for path in (args.tofu_state, args.build_record, args.talosconfig)}
+        ):
+            raise ValueError("upgrade receipt must be an unaliased regular output distinct from protected inputs")
+    if args.apply and not verification and not args.upgrade_installer and args.run_directory.exists() and any(args.run_directory.iterdir()) and not args.force:
         raise ValueError(f"refusing non-empty run directory without --force: {args.run_directory}")
     if args.apply and not verification:
         args.run_directory.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -354,7 +375,29 @@ def main() -> int:
             raise ValueError("installed-disk verification requires --talosconfig")
         run(["talosctl", "--talosconfig", str(args.talosconfig), "--endpoints", address, "--nodes", address, "health", "--wait-timeout=10m"], args.apply)
         return 0
-    install_image, talos_version = build_details(args.build_record)
+    install_image, talos_version = build_details(args.build_record, args.upgrade_installer or "bootstrap")
+    if args.upgrade_installer:
+        prefix = ["talosctl", "--talosconfig", str(args.talosconfig), "--endpoints", address, "--nodes", address]
+        health = [*prefix, "health", "--wait-timeout=10m"]
+        run([*prefix, "version"], args.apply)
+        if args.upgrade_installer == "final":
+            run(health, args.apply)
+            driver = run([*prefix, "read", "/proc/driver/nvidia/version"], args.apply, capture=True)
+            if args.apply and "nvidia" not in driver.lower():
+                raise ValueError("final installer upgrade requires native NVIDIA driver evidence after mdev")
+        # ponytail: bootstrap repairs the pre-GPU toolkit deadlock; post-upgrade health is never skipped.
+        run([*prefix, "upgrade", "--image", install_image, "--wait", "--timeout=30m", "--reboot-mode=powercycle"], args.apply)
+        if args.apply:
+            verify_talos_address(address, handoff["dhcp_address"], args.proxmox_ssh_target, str(handoff["vm_id"]), True)
+        run([*prefix, "version"], args.apply)
+        run(health, args.apply)
+        if args.apply:
+            with tempfile.TemporaryDirectory(prefix=".talos-upgrade-", dir=args.run_directory) as directory:
+                temporary_receipt = Path(directory) / receipt.name
+                temporary_receipt.write_text(json.dumps({"profile": args.upgrade_installer, "installer_image": install_image, "authenticated_health_passed": True}) + "\n")
+                temporary_receipt.chmod(0o600)
+                temporary_receipt.replace(receipt)
+        return 0
     talos_directory = args.run_directory / "talos"
     generated_talosconfig = talos_directory / "talosconfig"
     secrets = args.secrets or args.run_directory / "secrets.yaml"

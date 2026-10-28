@@ -181,16 +181,25 @@ class VgpuTalosLifecycleTests(unittest.TestCase):
             ],
         )
 
-    def test_build_record_requires_an_immutable_installer_and_talos_version(self) -> None:
+    def test_build_record_selects_distinct_immutable_bootstrap_before_gpu(self) -> None:
         module = lifecycle_module()
-        digest = "a" * 64
-        with tempfile.NamedTemporaryFile("w") as record:
-            record.write('{"manifest":{"talos_version":"v1.14.1"},"outputs":{"installer_image":"registry.example/installer@sha256:' + digest + '"}}')
-            record.flush()
-            self.assertEqual(
-                module.build_details(Path(record.name)),
-                (f"registry.example/installer@sha256:{digest}", "v1.14.1"),
-            )
+        final = "registry.example/installer@sha256:" + "a" * 64
+        bootstrap = "registry.example/bootstrap@sha256:" + "b" * 64
+        with tempfile.TemporaryDirectory() as directory:
+            record = Path(directory) / "build.json"
+            data = {"manifest": {"talos_version": "v1.14.1"}, "outputs": {"installer_image": final, "bootstrap_installer_image": bootstrap}}
+            record.write_text(json.dumps(data))
+            self.assertEqual(module.build_details(record), (bootstrap, "v1.14.1"))
+            for value in (None, "registry.example/bootstrap:latest", final):
+                with self.subTest(bootstrap=value):
+                    invalid = json.loads(json.dumps(data))
+                    if value is None:
+                        invalid["outputs"].pop("bootstrap_installer_image")
+                    else:
+                        invalid["outputs"]["bootstrap_installer_image"] = value
+                    record.write_text(json.dumps(invalid))
+                    with self.assertRaisesRegex(ValueError, "bootstrap"):
+                        module.build_details(record)
 
     def test_lifecycle_cli_accepts_new_or_existing_cluster_inputs(self) -> None:
         result = subprocess.run(["python3", SCRIPT, "--help"], capture_output=True, text=True)
@@ -200,13 +209,136 @@ class VgpuTalosLifecycleTests(unittest.TestCase):
         self.assertIn("--confirmation", result.stdout)
         self.assertIn("--registry-auth-file", result.stdout)
 
+    def test_upgrade_rejects_empty_config_or_missing_agent_scope_before_probes(self) -> None:
+        module = lifecycle_module()
+        with tempfile.TemporaryDirectory() as directory:
+            private = Path(directory)
+            state, record, config = (private / name for name in ("state", "build", "talosconfig"))
+            state.write_text("{}")
+            record.write_text("{}")
+            config.write_text("")
+            config.chmod(0o600)
+            base = [str(SCRIPT), "--tofu-state", str(state), "--run-directory", str(private / "run"), "--build-record", str(record), "--talosconfig", str(config), "--upgrade-installer", "bootstrap", "--apply", "--confirmation", module.CONFIRMATION]
+            for empty in (True, False):
+                with self.subTest(empty_config=empty):
+                    config.write_text("" if empty else "protected-client")
+                    argv = [*base, "--proxmox-ssh-target", "hv-fixture"] if empty else base
+                    with mock.patch.object(module, "tofu_handoff") as probe, mock.patch.object(module, "run", side_effect=AssertionError("no target probes for invalid inputs")), mock.patch.object(module.sys, "argv", argv):
+                        with self.assertRaises(ValueError):
+                            module.main()
+                        probe.assert_not_called()
+
+    def test_upgrade_receipt_cannot_alias_preserved_client_config(self) -> None:
+        module = lifecycle_module()
+        for profile in ("bootstrap", "final"):
+            for alias in ("symlink", "hardlink", "same-path"):
+                with self.subTest(profile=profile, alias=alias), tempfile.TemporaryDirectory() as directory:
+                    private = Path(directory)
+                    run_directory = private / "run"
+                    run_directory.mkdir()
+                    receipt = run_directory / f"talos-upgrade-{profile}.json"
+                    config = receipt if alias == "same-path" else private / "talosconfig"
+                    config.write_text("protected-existing-client")
+                    config.chmod(0o600)
+                    if alias == "symlink":
+                        receipt.symlink_to(config)
+                    elif alias == "hardlink":
+                        receipt.hardlink_to(config)
+                    state, record = private / "state", private / "build"
+                    state.write_text("{}")
+                    record.write_text(json.dumps({"manifest": {"talos_version": "v1.14.1"}, "outputs": {"installer_image": "registry.example/final@sha256:" + "a" * 64, "bootstrap_installer_image": "registry.example/bootstrap@sha256:" + "b" * 64}}))
+                    commands = []
+
+                    def native(argv, apply, capture=False):
+                        commands.append(argv)
+                        return json.dumps({"result": [{"ip-addresses": [{"ip-address": "192.0.2.41"}]}]}) if argv[0] == "ssh" else "NVRM version: NVIDIA fixture"
+
+                    argv = [str(SCRIPT), "--tofu-state", str(state), "--run-directory", str(run_directory), "--build-record", str(record), "--talosconfig", str(config), "--proxmox-ssh-target", "hv-fixture", "--upgrade-installer", profile, "--apply", "--confirmation", module.CONFIRMATION]
+                    rejected = False
+                    with mock.patch.object(module, "tofu_handoff", return_value={"vm_id": 703, "dhcp_address": "192.0.2.41"}), mock.patch.object(module, "run", side_effect=native), mock.patch.object(module.sys, "argv", argv):
+                        try:
+                            module.main()
+                        except ValueError:
+                            rejected = True
+                    self.assertEqual(config.read_text(), "protected-existing-client")
+                    self.assertFalse(any("upgrade" in command for command in commands))
+                    self.assertTrue(rejected, "receipt alias must be rejected before upgrade")
+
+    def test_cli_upgrade_preserves_cluster_state_and_requires_driver_before_final(self) -> None:
+        module = lifecycle_module()
+        for profile, driver_present, late_receipt_link in (
+            ("bootstrap", False, False), ("final", True, False), ("final", False, False),
+            ("bootstrap", False, True), ("final", True, True),
+        ):
+            with self.subTest(profile=profile, driver_present=driver_present, late_receipt_link=late_receipt_link), tempfile.TemporaryDirectory() as directory:
+                private = Path(directory)
+                state = private / "state.tfstate"
+                state.write_text("{}")
+                talosconfig = private / "talosconfig"
+                talosconfig.write_text("protected-existing-client")
+                talosconfig.chmod(0o600)
+                run_directory = private / "run"
+                run_directory.mkdir()
+                receipt = run_directory / f"talos-upgrade-{profile}.json"
+                secrets = run_directory / "secrets.yaml"
+                secrets.write_text("existing-cluster-secrets")
+                record = private / "build.json"
+                bootstrap = "registry.example/bootstrap@sha256:" + "b" * 64
+                final = "registry.example/installer@sha256:" + "a" * 64
+                record.write_text(json.dumps({"manifest": {"talos_version": "v1.14.1"}, "outputs": {"installer_image": final, "bootstrap_installer_image": bootstrap}}))
+                handoff = {"pve_node": "fixture", "vm_id": 703, "template_vm_id": 702, "mdev_uuid": "fixture", "parent_pci_device": "0000:01:00.0", "dhcp_address": "192.0.2.41"}
+                commands = []
+
+                def native(argv, apply, capture=False):
+                    commands.append(argv)
+                    if "upgrade" in argv and late_receipt_link:
+                        receipt.symlink_to(talosconfig)
+                    if argv[0] == "ssh":
+                        self.assertEqual(argv[-2:], ["qm-guest-agent-network", "703"])
+                        return json.dumps({"result": [{"ip-addresses": [{"ip-address": "192.0.2.41"}]}]})
+                    if "read" in argv:
+                        self.assertEqual(argv[-1], "/proc/driver/nvidia/version")
+                        if not driver_present:
+                            raise subprocess.CalledProcessError(1, argv)
+                        return "NVRM version: NVIDIA vGPU driver"
+                    return ""
+
+                argv = [str(SCRIPT), "--tofu-state", str(state), "--run-directory", str(run_directory), "--build-record", str(record), "--talosconfig", str(talosconfig), "--proxmox-ssh-target", "hv-fixture", "--upgrade-installer", profile, "--apply", "--confirmation", module.CONFIRMATION]
+                with mock.patch.object(module, "tofu_handoff", return_value=handoff), mock.patch.object(module, "run", side_effect=native), mock.patch.object(module.sys, "argv", argv):
+                    if profile == "final" and not driver_present:
+                        with self.assertRaises(subprocess.CalledProcessError):
+                            module.main()
+                    else:
+                        self.assertEqual(module.main(), 0)
+                upgrades = [command for command in commands if "upgrade" in command]
+                if profile == "final" and not driver_present:
+                    self.assertEqual(upgrades, [])
+                else:
+                    self.assertEqual(len(upgrades), 1)
+                    self.assertEqual(upgrades[0][upgrades[0].index("--image") + 1], bootstrap if profile == "bootstrap" else final)
+                    self.assertIn("--reboot-mode=powercycle", upgrades[0])
+                    self.assertIn("--wait", upgrades[0])
+                    self.assertIn("health", commands[-1])
+                    self.assertIn("version", commands[-2])
+                    if profile == "final":
+                        self.assertLess(next(index for index, command in enumerate(commands) if "health" in command), commands.index(upgrades[0]))
+                        self.assertLess(next(index for index, command in enumerate(commands) if "read" in command), commands.index(upgrades[0]))
+                self.assertFalse(any(any(word in command for word in ("gen", "apply-config", "bootstrap", "reset", "kubeconfig")) for command in commands))
+                self.assertEqual(secrets.read_text(), "existing-cluster-secrets")
+                self.assertEqual(talosconfig.read_text(), "protected-existing-client")
+                if profile == "bootstrap" or driver_present:
+                    self.assertFalse(receipt.is_symlink())
+                    self.assertEqual(stat.S_IMODE(receipt.stat().st_mode), 0o600)
+                    self.assertEqual(json.loads(receipt.read_text()), {"profile": profile, "installer_image": bootstrap if profile == "bootstrap" else final, "authenticated_health_passed": True})
+
     def test_cli_exports_a_regular_kubeconfig_at_the_recorded_path(self) -> None:
         module = lifecycle_module()
         with tempfile.TemporaryDirectory() as directory:
             base = Path(directory)
             run_directory = base / "run"
             record = base / "build.json"
-            record.write_text(json.dumps({"manifest": {"talos_version": "v1.14.1"}, "outputs": {"installer_image": "registry.example/installer@sha256:" + "a" * 64}}))
+            bootstrap = "registry.example/bootstrap@sha256:" + "b" * 64
+            record.write_text(json.dumps({"manifest": {"talos_version": "v1.14.1"}, "outputs": {"installer_image": "registry.example/installer@sha256:" + "a" * 64, "bootstrap_installer_image": bootstrap}}))
             secrets = base / "secrets.yaml"
             secrets.write_text("fixture secrets\n")
             handoff = {"vgpu_test": {"value": {"pve_node": "pve-test", "vm_id": 9000, "template_vm_id": 8000, "mdev_uuid": "fixture-profile", "parent_pci_device": "0000:01:00.0", "ipv4_addresses": []}}}
@@ -218,6 +350,7 @@ class VgpuTalosLifecycleTests(unittest.TestCase):
                 elif "qm-guest-agent-network" in argv:
                     output = '[{"ip-addresses":[{"ip-address":"192.0.2.44"}]}]'
                 elif argv[:3] == ["talosctl", "gen", "config"]:
+                    self.assertEqual(argv[argv.index("--install-image") + 1], bootstrap)
                     target = Path(argv[argv.index("--output") + 1])
                     (target / "controlplane.yaml").write_text("fixture config\n")
                     (target / "talosconfig").write_text("fixture client\n")
