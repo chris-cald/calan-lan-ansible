@@ -34,6 +34,11 @@ at `BUILD_RESULT_PATH` containing immutable `kernel_image`, `extension_image`,
 `console=ttyS0,115200`). The controller rejects artifacts without this staged
 boot contract before VM provisioning.
 
+Verify [actual installer payloads](../../docs/talos-vgpu-compatibility.md#native-installer-payload-verification)
+before guest mutation. Native initrds may concatenate CPIO archives; reading only
+the first archive is insufficient. Generated module indexes are not additional
+runtime extension images and must contain index data only.
+
 Keep the GPU toolkit out of bootstrap: its CDI/persistence services wait for
 NVIDIA driver initialization, which cannot finish before mediated-device
 attachment. Preserve full native Talos health and authenticated disk-only cold

@@ -230,7 +230,58 @@ AI and video workloads.
 - The protected manifest changed only its source revision to the verified
   published commit `b6d7c6040472c4bc26b81924166f8a689f04fb1f`; compatibility
   validation and builder dry-run pass. Kernel/GRID image inputs, key bytes and
-  effective signature enforcement are unchanged. No staged images were built.
+  effective signature enforcement are unchanged. Source-pin validation itself
+  did not build images.
+- The subsequent approved native build exited zero and published distinct
+  immutable bootstrap/final references from the accepted source. The current
+  output record validates, approved kernel/GRID inputs match, and old manifest,
+  result and build-record snapshots remain byte-exact and private. Native build
+  completion is recorded in `staged-build-attempt-1-completion.json`; it is not
+  independent payload or deployment acceptance. No cache/volume cleanup or VM
+  mutation was performed. A standard-library PE reader matches the previously
+  verified installer kernel and both signature-enforcing command-line sections
+  (`staged-payload-inspector-legacy-check.json`).
+- The first new-payload inspection exported bootstrap and matched its actual
+  kernel bytes to the approved hash. Its initrd integrity passes; listing failed
+  because `bsdtar` exited while the decompressor still had output. Installed
+  `cpio -it` lists the same three entries with both processes exiting zero
+  (`staged-initrd-inventory-reader-diagnosis.json`). Original code and partial
+  artifacts are retained. Resume revalidates cached bootstrap data rather than
+  rebuilding/re-exporting it. Both actual kernels and boot contracts now pass,
+  with a fresh cached native exit-zero receipt in
+  `staged-payload-cached-native-verification.json`.
+- Composition inspection exposed a coverage limit: native CPIO listing stops at
+  the first archive, whose base filesystem has an empty extension manifest.
+  Complete Zstd consumption did not prove enumeration of later segments. No
+  composition failure or acceptance is inferred from that first carrier. The
+  approved read-only standard-library checker reproduces a native-generated
+  two-archive regression red, then passes exact offsets and six malformed-input
+  checks (`concatenated-newc-reader-red.json` and
+  `concatenated-newc-reader-green.json`). All-segment inspection now passes on
+  both actual initrds: each contains two CPIO archives, with extension metadata
+  and SquashFS layers in the second
+  (`staged-all-initrd-segments-inventory-native.json`). Actual manifests name
+  GRID and QEMU for bootstrap, with the LTS toolkit added for final; their
+  `image` fields identify indexed CPIO members, not source registry references.
+  Both also carry Talos's generated `modules.dep` layer. Native verification
+  now exits zero (`staged-composition-native-exit.json`), with the supervisor
+  independently reporting exit zero after 2m15s. Both exact compositions,
+  index-only generated layers, QEMU binary/service trees and final
+  CDI/persistence/runtime components pass. Shared GRID/QEMU layers are
+  byte-identical across profiles; the complete GRID tree and all seven regular
+  files, including all five kernel modules, match a fresh export of the approved
+  immutable original input. The original primary-module hash remains unchanged
+  (`staged-installer-composition-and-grid-verification.json`). This is payload
+  content acceptance, not deployed health, cold-boot or GPU acceptance. The
+  separate static reviewer failed at startup with zero tool calls
+  (`staged-payload-verifier-review-startup-failure.json`); no review clearance is
+  inferred. The initial completion receipt's untracked-path mismatch used the
+  wrong listing encoding; canonical NUL-encoded comparison confirms the original
+  path set and saved build record are unchanged
+  (`staged-payload-content-completion-classification.json`). All prior failures,
+  artifacts and caches remain preserved. Inspection added no dependency and
+  performed no rebuild, VM mutation or cleanup. Commit the factual checkpoint
+  before guarded bootstrap recovery.
 - The lifecycle consumer now selects immutable bootstrap by default and has
   explicit bootstrap/final installed-node upgrade modes. Existing protected
   client config and QEMU-agent scope are required; upgrades never generate or
@@ -264,13 +315,17 @@ AI and video workloads.
   `staged-upgrade-receipt-race-green-broader.json`,
   `runbook-kubeconfig-pre-source-green-broader.json`,
   `staged-lifecycle-final-offline-validation.json`,
-  `staged-lifecycle-final-review-resolution.json` and
-  `controller-autocontinuation-live-proof.json`. Failure receipts are retained.
-  Full staged-consumer review and separator-fix verification are clear; this
-  checkpoint is an offline safety result, not deployment acceptance. Staged
-  payload inspection, restored full native health, exact disk-only cold boot,
-  mdev, final toolkit/full health, Flux,
-  MetalLB, Plex endpoint/GPU allocation, actual NVIDIA transcoding and final
+  `staged-lifecycle-final-review-resolution.json`,
+  `staged-build-attempt-1-completion.json`,
+  `staged-payload-inspector-legacy-check.json`,
+  `staged-all-initrd-segments-inventory-native.json`,
+  `staged-installer-composition-and-grid-verification.json` and
+  `controller-autocontinuation-live-proof.json`. Failure receipts are retained,
+  including the locator/reviewer startup errors with no repository findings.
+  Full staged-consumer review and separator-fix verification remain clear.
+  Native payload-content checks now pass, not deployment acceptance. Restored
+  full native health, exact disk-only cold boot, mdev, final toolkit/full health,
+  Flux, MetalLB, Plex endpoint/GPU allocation, actual NVIDIA transcoding and final
   guarded idempotence remain unaccepted.
 
 ## Dependencies

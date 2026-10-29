@@ -63,6 +63,18 @@ then upgrade to the final toolkit image and require full native health again.
 GPU-dependent toolkit services must not create a circular pre-mdev readiness
 gate, and readiness checks must not be weakened to bypass it.
 
+### Native installer payload verification
+
+Inspect actual exported immutable installers, not only build records. Enumerate
+all concatenated CPIO archives and bind extension metadata to their actual
+SquashFS members; metadata `image` values identify archive paths, not source
+registry references. Inspect both profiles' complete extension filesystems. A
+Talos-generated `modules.dep` layer is permitted only as module-index data, not
+an additional runtime extension. Compare actual kernel bytes and the complete
+GRID filesystem, including every regular file's bytes, against approved
+immutable inputs. Metadata names and matching version/vermagic are not module
+trust proof. Payload checks do not replace any native health or hardware gate.
+
 The lifecycle CLI selects bootstrap for new generated configurations. Recover an
 installed node with its existing protected state/client configuration and
 `--upgrade-installer bootstrap`; activate toolkit with `--upgrade-installer final`
