@@ -289,7 +289,11 @@ def build_details(record: Path, profile: str = "bootstrap") -> tuple[str, str]:
         raise ValueError("protected build record has no talos_version")
     if profile not in {"bootstrap", "final"}:
         raise ValueError("choose bootstrap or final installer profile")
-    return (bootstrap if profile == "bootstrap" else image), talos_version
+    name, digest = (bootstrap if profile == "bootstrap" else image).rsplit("@", 1)
+    # Native pulls drop the optional tag; installer lookup must use the same name.
+    if ":" in name.rsplit("/", 1)[-1]:
+        name = name.rsplit(":", 1)[0]
+    return f"{name}@{digest}", talos_version
 
 
 def kubernetes_node(kubeconfig: Path, address: str, apply: bool) -> str:

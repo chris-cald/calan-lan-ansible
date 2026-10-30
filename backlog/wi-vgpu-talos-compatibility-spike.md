@@ -333,6 +333,66 @@ AI and video workloads.
   require the actual native exit, fresh agent endpoint, authenticated version
   and full health. This checkpoint records no upgrade or reboot. Exact cold
   disk-only boot still precedes mdev and the later final-toolkit upgrade.
+- Bootstrap recovery attempt 1 passed fresh scope, installed trust and public
+  dry-run checks, then the existing CLI exited 1 after a successful image pull.
+  Talos stored the canonical repository-plus-digest name but looked up the
+  original tag-plus-digest name; the repository and exact SHA-256 are identical
+  (`staged-bootstrap-image-canonical-name-confirmation.json`). Native lookup
+  fails before installer-container creation. The worker ended after 43.4s with
+  no bootstrap/full-health receipt
+  (`staged-bootstrap-native-upgrade-failure-boundary.json`). Preserve possible
+  partial runtime effects and all attempt artifacts; no retry, rollback, reset
+  or health/cold-boot/GPU acceptance is inferred. Read-only post-failure state
+  reconciliation now exits zero: original hypervisor configuration and protected
+  state/client/kube/build bytes are unchanged, mdev is absent, authenticated
+  installed version/signature enforcement and GRID/QEMU remain, and the old
+  toolkit is still present. No bootstrap receipt or full-health acceptance
+  exists (`staged-bootstrap-attempt1-post-state.json`). Neither candidate image
+  name appeared in the queried in-memory image-store listing; this does not
+  erase the earlier native pull/lookup mismatch or prove rollback.
+- The canonical-reference fix uses the already approved public lifecycle CLI
+  seam: observe a failing offline tagged-digest regression before the smallest
+  same-registry/repository/digest normalization, preserve digest-only inputs
+  and registry ports, then validate receipts/protected bytes and relevant
+  broader checks. The new public CLI regression observed four tagged-input
+  failures across both profiles and registry-port cases; digest-only cases
+  remained passing (`canonical-installer-reference-cli-red.txt`). The original
+  red receipt's count-label mismatch is separately classified, not overwritten
+  (`canonical-installer-reference-cli-red-classification.json`). A minimal
+  selector change now preserves the registry/repository/digest while dropping
+  only the optional tag; private receipts use that canonical image and original
+  input bytes remain unchanged. Focused regression, all 23 lifecycle tests,
+  nine runbook tests, stack/builder contracts, Bash syntax and whitespace checks
+  pass (`canonical-installer-reference-cli-green-broader.json`). Review and
+  commit the fix/documentation before any guarded native retry. Do not rebuild
+  images, alter signing/credentials, use mutable tag fallback or mutate
+  containerd aliases to work around this failure.
+- The operator-approved isolated Pi CLI review completed with native exit zero
+  and 12 read-only tool calls, but requested one P2: public config-generation
+  coverage for a tagged bootstrap digest including a registry port. The actual
+  review/observer failure is preserved, not clearance
+  (`canonical-reference-isolated-pi-review-result.json`,
+  `canonical-reference-review-observer-native.json`). Its statement that no ADR
+  was present was inaccurate: the numbered ADR existed in `docs/adr/`, but the
+  reviewer's filename search did not find/read it. That limitation is corrected
+  separately without changing the original review.
+- The existing external-subprocess public config-generation test now supplies
+  a tagged bootstrap digest with a registry port, asserts the canonical native
+  `gen config --install-image` argument and verifies unchanged build-record
+  bytes. Temporarily restoring only the pre-fix selector produces the expected
+  focused red (`canonical-reference-config-generation-p2-red.json`); restoring
+  the byte-exact original canonical fix makes both focused cases, all 23
+  lifecycle tests, nine runbook tests and relevant stack/builder/Bash/whitespace
+  checks green (`canonical-reference-config-generation-p2-green-broader.json`).
+  Production behavior did not expand. The isolated delta reviewer now exits
+  zero with 11 read-only tool calls, reads all five changed files and returns
+  `clear` with no findings; the independent observer also exits zero with the
+  snapshot/workspace hashes unchanged
+  (`canonical-reference-p2-delta-pi-review-result.json`,
+  `canonical-reference-p2-review-observer-native.json`). This is fix-only review,
+  not native containerd/deployment proof. Guarded native validation still
+  requires the normal committed checkpoint and fresh original-scope checks;
+  no native upgrade retry or acceptance advance occurred.
 - Sanitized passing receipts: `staged-source-pin-validation.json`,
   `staged-upgrade-receipt-alias-green.json`,
   `staged-upgrade-receipt-race-green-broader.json`,

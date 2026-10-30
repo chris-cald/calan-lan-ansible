@@ -331,14 +331,65 @@ class VgpuTalosLifecycleTests(unittest.TestCase):
                     self.assertEqual(stat.S_IMODE(receipt.stat().st_mode), 0o600)
                     self.assertEqual(json.loads(receipt.read_text()), {"profile": profile, "installer_image": bootstrap if profile == "bootstrap" else final, "authenticated_health_passed": True})
 
+    def test_cli_upgrade_preserves_digest_identity_for_native_image_store(self) -> None:
+        module = lifecycle_module()
+        for registry in ("registry.example", "registry.example:5443"):
+            for tagged in (False, True):
+                for profile in ("bootstrap", "final"):
+                    with self.subTest(registry=registry, tagged=tagged, profile=profile), tempfile.TemporaryDirectory() as directory:
+                        private = Path(directory)
+                        state, record, config = (private / name for name in ("state", "build", "talosconfig"))
+                        state.write_text("{}")
+                        config.write_text("preserved-client")
+                        config.chmod(0o600)
+                        expected = {
+                            "bootstrap": f"{registry}/team/bootstrap@sha256:" + "b" * 64,
+                            "final": f"{registry}/team/installer@sha256:" + "a" * 64,
+                        }
+                        bootstrap = f"{registry}/team/bootstrap" + (":v1.14.1-bootstrap" if tagged else "") + "@sha256:" + "b" * 64
+                        final = f"{registry}/team/installer" + (":v1.14.1" if tagged else "") + "@sha256:" + "a" * 64
+                        record.write_text(json.dumps({"manifest": {"talos_version": "v1.14.1"}, "outputs": {"bootstrap_installer_image": bootstrap, "installer_image": final}}))
+                        before = {path: path.read_bytes() for path in (state, record, config)}
+                        handoff = {"vgpu_test": {"value": {"pve_node": "fixture", "vm_id": 703, "template_vm_id": 702, "mdev_uuid": "fixture", "parent_pci_device": "0000:01:00.0", "ipv4_addresses": []}}}
+                        upgrades = []
+
+                        def external(argv, **kwargs):
+                            output = ""
+                            if argv[0] == "tofu":
+                                output = json.dumps(handoff)
+                            elif argv[0] == "ssh":
+                                output = '[{"ip-addresses":[{"ip-address":"192.0.2.41"}]}]'
+                            elif "read" in argv:
+                                output = "NVRM version: NVIDIA fixture"
+                            elif "upgrade" in argv:
+                                image = argv[argv.index("--image") + 1]
+                                upgrades.append(image)
+                                # Native Talos stores the canonical name after pulling tag+digest.
+                                if image != expected[profile]:
+                                    raise subprocess.CalledProcessError(1, argv, stderr="installer image not found in containerd store")
+                            return subprocess.CompletedProcess(argv, 0, stdout=output)
+
+                        run_directory = private / "run"
+                        argv = [str(SCRIPT), "--tofu-state", str(state), "--run-directory", str(run_directory), "--build-record", str(record), "--talosconfig", str(config), "--proxmox-ssh-target", "hv-fixture", "--upgrade-installer", profile, "--apply", "--confirmation", module.CONFIRMATION]
+                        with mock.patch.object(module.sys, "argv", argv), mock.patch.dict(module.os.environ, {}, clear=True), mock.patch.object(module.subprocess, "run", side_effect=external), contextlib.redirect_stdout(io.StringIO()):
+                            self.assertEqual(module.main(), 0)
+                        self.assertEqual(upgrades, [expected[profile]])
+                        receipt = run_directory / f"talos-upgrade-{profile}.json"
+                        self.assertEqual(json.loads(receipt.read_text()), {"profile": profile, "installer_image": expected[profile], "authenticated_health_passed": True})
+                        self.assertEqual(stat.S_IMODE(receipt.stat().st_mode), 0o600)
+                        for path, original in before.items():
+                            self.assertEqual(path.read_bytes(), original)
+
     def test_cli_exports_a_regular_kubeconfig_at_the_recorded_path(self) -> None:
         module = lifecycle_module()
         with tempfile.TemporaryDirectory() as directory:
             base = Path(directory)
             run_directory = base / "run"
             record = base / "build.json"
-            bootstrap = "registry.example/bootstrap@sha256:" + "b" * 64
-            record.write_text(json.dumps({"manifest": {"talos_version": "v1.14.1"}, "outputs": {"installer_image": "registry.example/installer@sha256:" + "a" * 64, "bootstrap_installer_image": bootstrap}}))
+            bootstrap = "registry.example:5443/bootstrap@sha256:" + "b" * 64
+            tagged_bootstrap = "registry.example:5443/bootstrap:v1.14.1-bootstrap@sha256:" + "b" * 64
+            record.write_text(json.dumps({"manifest": {"talos_version": "v1.14.1"}, "outputs": {"installer_image": "registry.example/installer@sha256:" + "a" * 64, "bootstrap_installer_image": tagged_bootstrap}}))
+            original_record = record.read_bytes()
             secrets = base / "secrets.yaml"
             secrets.write_text("fixture secrets\n")
             handoff = {"vgpu_test": {"value": {"pve_node": "pve-test", "vm_id": 9000, "template_vm_id": 8000, "mdev_uuid": "fixture-profile", "parent_pci_device": "0000:01:00.0", "ipv4_addresses": []}}}
@@ -370,6 +421,7 @@ class VgpuTalosLifecycleTests(unittest.TestCase):
                 self.assertEqual(module.main(), 0)
             self.assertTrue((run_directory / "kubeconfig").is_file())
             self.assertIn(f'export KUBECONFIG="{run_directory}/kubeconfig"', (run_directory / "vgpu-e2e.env").read_text())
+            self.assertEqual(record.read_bytes(), original_record)
 
     def test_run_record_is_private_and_contains_only_handoff_values(self) -> None:
         module = lifecycle_module()

@@ -86,6 +86,13 @@ require authenticated version and full native health afterward. Read the
 [lifecycle contract](../talos/vgpu-extension/README.md#state-preserving-installed-node-upgrades)
 for input, private-receipt and rollback limits.
 
+A selected installer reference may contain both a tag and digest. The lifecycle
+passes its canonical digest-only repository name to Talos, retaining the exact
+registry/port, repository and SHA-256; it never substitutes a mutable tag or
+rewrites the protected build record. The private upgrade receipt identifies this
+canonical image. This prevents native containerd lookup from disagreeing with
+the name produced by a successful image pull.
+
 Before exporting the generated record or probing Kubernetes, validate its
 explicit `KUBECONFIG` as one nonempty absolute readable private regular nonempty
 file outside the checkout. Reject links, path lists and ambient-context fallback;

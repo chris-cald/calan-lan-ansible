@@ -39,6 +39,13 @@ before guest mutation. Native initrds may concatenate CPIO archives; reading onl
 the first archive is insufficient. Generated module indexes are not additional
 runtime extension images and must contain index data only.
 
+The lifecycle accepts digest references with or without an optional tag. It
+passes the canonical `repository@sha256:...` name to native installation and
+upgrade, preserving the registry (including its port), repository and exact
+digest. Native pulls discard the tag; looking up the original tag-plus-digest
+name can otherwise fail after a successful pull. The build record is not
+rewritten. Upgrade receipts record the canonical immutable image actually used.
+
 Keep the GPU toolkit out of bootstrap: its CDI/persistence services wait for
 NVIDIA driver initialization, which cannot finish before mediated-device
 attachment. Preserve full native Talos health and authenticated disk-only cold
