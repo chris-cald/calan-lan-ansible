@@ -310,6 +310,29 @@ AI and video workloads.
   tests and independent review. After operator reload, a real SDK-generated
   continuation executed the read-only canary on the same approved run. No
   target operation or deployment gate was performed by that proof.
+- Fresh recovery discovery returned HTTP 200 with no exact active NetBox device.
+  The operator explicitly chose the unchanged original protected target rather
+  than treating an inventory label as identity. Strict known-host checking,
+  native node identity, original VM hardware/disks, detached mdev and a fresh
+  QEMU-agent interface matching the VM NIC are verified. A public bootstrap
+  upgrade dry run passes without generation, reapplication, bootstrap, reset,
+  replacement credentials or force flags (`staged-bootstrap-upgrade-dry-run.json`).
+- Native tools reported no route before TLS from the harness, normal shell and
+  harness PTY, while Python verified the guest certificate against the existing
+  cluster CA and QEMU-derived IP. Operator permission review did not establish
+  the exact OS/filter cause. The same pinned native client and preserved client
+  configuration then authenticated successfully from Apple Terminal, with
+  actual exit zero and the expected server version
+  (`staged-bootstrap-native-api-access-restored.json`). No agent permission,
+  route, credential, certificate or VM change, proxy, root bypass or replacement
+  Pi session/run was used. Preserve this proven native execution context; do not
+  infer that other contexts are repaired.
+- The operator approved bootstrap-only recovery through the existing lifecycle
+  CLI in that context after fresh scope/dry-run checks and a committed factual
+  checkpoint. Preserve disk/cluster/client state and the existing typed guard;
+  require the actual native exit, fresh agent endpoint, authenticated version
+  and full health. This checkpoint records no upgrade or reboot. Exact cold
+  disk-only boot still precedes mdev and the later final-toolkit upgrade.
 - Sanitized passing receipts: `staged-source-pin-validation.json`,
   `staged-upgrade-receipt-alias-green.json`,
   `staged-upgrade-receipt-race-green-broader.json`,
@@ -319,7 +342,8 @@ AI and video workloads.
   `staged-build-attempt-1-completion.json`,
   `staged-payload-inspector-legacy-check.json`,
   `staged-all-initrd-segments-inventory-native.json`,
-  `staged-installer-composition-and-grid-verification.json` and
+  `staged-installer-composition-and-grid-verification.json`,
+  `staged-bootstrap-native-api-access-restored.json` and
   `controller-autocontinuation-live-proof.json`. Failure receipts are retained,
   including the locator/reviewer startup errors with no repository findings.
   Full staged-consumer review and separator-fix verification remain clear.
