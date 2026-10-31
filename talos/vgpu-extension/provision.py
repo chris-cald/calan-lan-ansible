@@ -350,6 +350,10 @@ def main() -> int:
     if args.join_machine_config and args.registry_auth_file:
         raise ValueError("registry auth must already be included in the supplied join config")
     verification = args.verify_maintenance_api or args.verify_installed_disk_boot
+    if args.verify_installed_disk_boot and (not args.talosconfig or not args.proxmox_ssh_target):
+        raise ValueError("installed-disk verification requires --talosconfig and explicit --proxmox-ssh-target")
+    if args.verify_installed_disk_boot and (args.talosconfig.is_symlink() or not args.talosconfig.is_file() or args.talosconfig.stat().st_mode & 0o077 or not args.talosconfig.stat().st_size):
+        raise ValueError("installed-disk verification requires a nonempty private regular nonsymlink --talosconfig file")
     if args.upgrade_installer:
         if verification or args.secrets or args.join_machine_config:
             raise ValueError("upgrade mode cannot generate, join or select a verification mode")
@@ -375,8 +379,12 @@ def main() -> int:
         run(["talosctl", "--nodes", address, "version", "--insecure"], args.apply)
         return 0
     if args.verify_installed_disk_boot:
-        if not args.talosconfig:
-            raise ValueError("installed-disk verification requires --talosconfig")
+        config = run(["ssh", args.proxmox_ssh_target, "sudo", "-n", SAFE_SUDO, "qm-get-config", str(handoff["vm_id"])], args.apply, capture=True)
+        boot = [line for line in config.splitlines() if line.startswith("boot:")]
+        disks = [line for line in config.splitlines() if line.startswith("scsi0:")]
+        disk = [field.strip() for field in disks[0].partition(":")[2].split(",")] if len(disks) == 1 else [""]
+        if args.apply and (boot != ["boot: order=scsi0"] or len(disks) != 1 or disk[0].lower() in {"", "none"} or any(field.lower() == "media=cdrom" for field in disk[1:])):
+            raise ValueError("installed-disk verification requires exact boot: order=scsi0 and one real scsi0 disk without fallback or CD-ROM media")
         run(["talosctl", "--talosconfig", str(args.talosconfig), "--endpoints", address, "--nodes", address, "health", "--wait-timeout=10m"], args.apply)
         return 0
     install_image, talos_version = build_details(args.build_record, args.upgrade_installer or "bootstrap")

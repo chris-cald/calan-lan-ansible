@@ -73,7 +73,7 @@ class VgpuE2ERunbookTests(unittest.TestCase):
         self.assertNotIn('run ssh "$PROXMOX_SSH_TARGET"', content)
         self.assertNotIn('capture ssh "$PROXMOX_SSH_TARGET"', content)
         self.assertIn('safe_sudo_remote qm-verify-talos-vm "$VGPU_TEST_VM_ID"', content)
-        self.assertIn('safe_sudo_remote qm-verify-talos-disk-boot "$VGPU_VM_ID"', content)
+        self.assertNotIn('safe_sudo_remote qm-verify-talos-disk-boot "$VGPU_VM_ID"', content)
         self.assertIn("safe_sudo_remote vgpu-host-ready", content)
 
     def test_runbook_uses_its_checkout_instead_of_a_stale_protected_repo_path(self) -> None:
@@ -283,6 +283,18 @@ class VgpuE2ERunbookTests(unittest.TestCase):
             self.assertIn("safe-sudo host-kernel-release", commands)
             self.assertIn("flux bootstrap git", commands)
             self.assertIn("--upgrade-installer final", commands)
+            plans = [line for line in commands.splitlines() if line.startswith("tofu ") and " plan " in line]
+            self.assertEqual(len(plans), 3, "create, disk-only, and mdev plans must be distinct")
+            for plan, mdev, installed_disk in zip(plans, ("false", "false", "true"), ("false", "true", "true")):
+                self.assertIn(f"-var=vgpu_mdev_attach={mdev}", plan)
+                self.assertIn(f"-var=vgpu_installed_disk_boot={installed_disk}", plan)
+            install = [line for line in commands.splitlines() if "provision.py" in line and "--apply" in line and "--verify-" not in line and "--upgrade-installer" not in line]
+            self.assertEqual(len(install), 1)
+            self.assertLess(commands.index(install[0]), commands.index(plans[1]))
+            self.assertLess(commands.index(plans[1]), commands.index("safe-sudo qm-cold-reboot"))
+            self.assertLess(commands.index("safe-sudo qm-cold-reboot"), commands.index("--verify-installed-disk-boot"))
+            self.assertLess(commands.index("--verify-installed-disk-boot"), commands.index(plans[2]))
+            self.assertNotIn("safe-sudo qm-verify-talos-disk-boot", commands)
             self.assertLess(commands.index("--verify-installed-disk-boot"), commands.index("--upgrade-installer final"))
             self.assertLess(commands.index("/proc/driver/nvidia/version"), commands.index("--upgrade-installer final"))
             self.assertLess(commands.index("--upgrade-installer final"), commands.index("flux bootstrap git"))
@@ -423,7 +435,7 @@ class VgpuE2ERunbookTests(unittest.TestCase):
                 ["bash", SCRIPT, "--env", str(env_file), "--apply-unlock"],
                 cwd=ROOT,
                 env=env | {"VGPU_E2E_AUTO_APPROVE": "0", "VGPU_E2E_NONINTERACTIVE": "0", "VGPU_E2E_INTERACTIVE": "1"},
-                input="y\nn\ny\ny\ny\ny\ny\ny\ny\ny\n",
+                input="y\nn\ny\ny\ny\ny\ny\ny\ny\ny\ny\n",
                 capture_output=True,
                 text=True,
             )

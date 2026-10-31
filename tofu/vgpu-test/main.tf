@@ -14,6 +14,8 @@ resource "proxmox_virtual_environment_vm" "vgpu_test" {
   started   = true
   tags      = ["test", "vgpu"]
 
+  boot_order = var.vgpu_installed_disk_boot ? ["scsi0"] : null
+
   # The Talos installer must include siderolabs/qemu-guest-agent so OpenTofu
   # can report the DHCP lease through ipv4_addresses.
   # Discover bootstrap DHCP through that guest agent only; never neighbor tables.

@@ -200,6 +200,19 @@ existing registry configuration. Do not attach mdev until full bootstrap health
 and authenticated disk-only cold boot are independently proven; a boot order
 that still permits installer fallback is insufficient.
 
+For that separate checkpoint, opt into `vgpu_installed_disk_boot=true` in the
+OpenTofu VM root only after authenticated installation. Its default `false`
+supplies no boot-order override; `true` selects only `scsi0`. Inspect the saved
+in-place plan before applying it, preserve the original VM/disks, then perform
+the separately guarded cold reboot. `--verify-installed-disk-boot` rejects a
+missing, directory, symlink, empty or non-private client before any probes and
+requires an explicit `--proxmox-ssh-target`. It refreshes the address via QEMU
+agent and reads `qm-get-config`. It rejects missing/duplicate disk or boot entries,
+empty/`none` disk volumes, CD-ROM media and any boot order other than exactly
+`boot: order=scsi0` before native health. This verification does not reboot the VM or independently attest a cold
+boot; the caller must retain that separate evidence. The runbook keeps disk-only
+boot enabled through subsequent mdev attachment.
+
 Only after mdev attachment, use `--upgrade-installer final`. It additionally
 requires full pre-upgrade health and native NVIDIA driver evidence before
 mutation, then the same strict post-upgrade checks. The runbook places this

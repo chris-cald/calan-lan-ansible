@@ -411,6 +411,48 @@ AI and video workloads.
   rollback is claimed. The retired exit monitor has no recoverable state, so its
   absence was not used as success proof: actual persisted exit/health records
   establish this result. Do not relaunch either completed attempt.
+- Exact disk-only cold boot is the next unaccepted gate. The operator chose
+  `vgpu_installed_disk_boot=false` to preserve the previous omitted/inherited
+  boot-order behavior, with `true` selecting only `scsi0`, and approved the same
+  isolated read-only Pi CLI review route. No new privileged operation is added.
+  Three sequential offline red-green slices now pass: the public installed-disk
+  verifier first observed nine red subcases (missing config proof for the valid
+  case; fallback/ambiguous/missing-scope cases reached health), then rejects them
+  before health and preserves inputs; the OpenTofu public configuration contract
+  first rejected the absent opt-in input; the fake-native runbook first observed
+  only two plans instead of distinct create/disk-only/mdev plans. Evidence:
+  `exact-disk-only-cli-red.json`, `exact-disk-only-cli-green-broader.json`,
+  `exact-disk-only-tofu-input-red.json`,
+  `exact-disk-only-tofu-input-green-broader.json`,
+  `exact-disk-only-runbook-order-red.json` and
+  `exact-disk-only-runbook-order-final-green-broader.json`.
+  The initial broader runbook failure is retained/classified: its interactive
+  fixture needed one additional affirmative answer for the new confirmation;
+  no guard was relaxed. Focused traces, 24 lifecycle tests, nine runbook tests,
+  stack/builder contracts, native HCL format, Bash syntax and whitespace pass.
+  These are offline checks, not provider validation, a live plan or cold-boot
+  acceptance. Independent review and commit remain required before guarded live
+  validation; mdev/final toolkit and all downstream gates remain blocked.
+- The initial disk-only reviewer completed with native exit zero, 30 read-only
+  calls and all twelve changed files read, but requested two P2 fixes rather than
+  clearance (`exact-disk-only-pi-review-result.json`). The original failed review
+  observer remains intact (`exact-disk-only-review-observer-native.json`). Both
+  findings were reproduced in sequential public CLI cycles: five invalid client
+  paths reached health before the private regular/nonsymlink pre-probe guard;
+  three `none`/CD-ROM `scsi0` cases reached health before the disk-media guard.
+  A normal disk with `media=disk` remains accepted. Focused traces, 24 lifecycle
+  tests, nine runbook tests and relevant broader checks now pass
+  (`exact-disk-only-private-client-p2-red.json`,
+  `exact-disk-only-private-client-p2-green.json`,
+  `exact-disk-only-media-p2-red.json`,
+  `exact-disk-only-two-p2-final-green-broader.json`). The isolated delta reviewer
+  now exits zero with 26 read-only tool calls and all twelve changed files read;
+  it returns `clear` with no findings, and the independent observer exits zero
+  with unchanged snapshot/workspace hashes
+  (`exact-disk-only-p2-delta-review-result.json`,
+  `exact-disk-only-p2-delta-review-observer-native.json`). This clears the code
+  delta only. Normal commit and fresh protected provider/scope/plan validation
+  still precede any separately authorized live cold-boot acceptance.
 - Sanitized passing receipts: `staged-source-pin-validation.json`,
   `staged-upgrade-receipt-alias-green.json`,
   `staged-upgrade-receipt-race-green-broader.json`,

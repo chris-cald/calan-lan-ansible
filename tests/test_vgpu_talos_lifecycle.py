@@ -331,6 +331,100 @@ class VgpuTalosLifecycleTests(unittest.TestCase):
                     self.assertEqual(stat.S_IMODE(receipt.stat().st_mode), 0o600)
                     self.assertEqual(json.loads(receipt.read_text()), {"profile": profile, "installer_image": bootstrap if profile == "bootstrap" else final, "authenticated_health_passed": True})
 
+    def test_cli_installed_disk_verification_rejects_boot_fallback_before_health(self) -> None:
+        module = lifecycle_module()
+        disk = "scsi0: fixture:disk\n"
+        cases = (
+            ("disk-only", "boot: order=scsi0\n" + disk, True, True),
+            ("iso-fallback", "boot: order=scsi0;ide2\n" + disk, True, False),
+            ("network-fallback", "boot: order=scsi0;net0\n" + disk, True, False),
+            ("missing-order", disk, True, False),
+            ("duplicate-order", "boot: order=scsi0\nboot: order=scsi0\n" + disk, True, False),
+            ("missing-disk", "boot: order=scsi0\n", True, False),
+            ("duplicate-disk", "boot: order=scsi0\n" + disk + disk, True, False),
+            ("empty-disk", "boot: order=scsi0\nscsi0: \n", True, False),
+            ("none-disk", "boot: order=scsi0\nscsi0: none\n", True, False),
+            ("cdrom-none", "boot: order=scsi0\nscsi0: none,media=cdrom\n", True, False),
+            ("cdrom-iso", "boot: order=scsi0\nscsi0: fixture:installer.iso,media=cdrom\n", True, False),
+            ("disk-media-option", "boot: order=scsi0\nscsi0: fixture:disk,media=disk,size=32G\n", True, True),
+            ("missing-scope", "boot: order=scsi0\n" + disk, False, False),
+            ("client-not-supplied", "boot: order=scsi0\n" + disk, True, False),
+            ("client-missing", "boot: order=scsi0\n" + disk, True, False),
+            ("client-directory", "boot: order=scsi0\n" + disk, True, False),
+            ("client-symlink", "boot: order=scsi0\n" + disk, True, False),
+            ("client-empty", "boot: order=scsi0\n" + disk, True, False),
+            ("client-public", "boot: order=scsi0\n" + disk, True, False),
+        )
+        for name, config, scoped, accepted in cases:
+            with self.subTest(case=name), tempfile.TemporaryDirectory() as directory:
+                private = Path(directory)
+                state, record, client = (private / name for name in ("state", "build", "talosconfig"))
+                for path, content in ((state, "{}"), (record, "{}"), (client, "preserved-client")):
+                    path.write_text(content)
+                    path.chmod(0o600)
+                before = {path: path.read_bytes() for path in (state, record, client)}
+                selected_client = client
+                if name.startswith("client-"):
+                    selected_client = private / "invalid-client"
+                    if name == "client-not-supplied":
+                        selected_client = None
+                    elif name == "client-directory":
+                        selected_client.mkdir(mode=0o700)
+                    elif name == "client-symlink":
+                        selected_client.symlink_to(client)
+                    elif name in {"client-empty", "client-public"}:
+                        selected_client.write_text("" if name == "client-empty" else "invalid-client")
+                        selected_client.chmod(0o600 if name == "client-empty" else 0o644)
+                run_directory = private / "run"
+                run_directory.mkdir(mode=0o700)
+                (run_directory / "sentinel").write_text("preserve")
+                handoff = {"vgpu_test": {"value": {"pve_node": "fixture", "vm_id": 703, "template_vm_id": 702, "mdev_uuid": "fixture", "parent_pci_device": "0000:01:00.0", "ipv4_addresses": [["192.0.2.99"]]}}}
+                commands = []
+
+                def external(argv, **kwargs):
+                    commands.append(argv)
+                    if argv[0] == "tofu":
+                        output = json.dumps(handoff)
+                    elif "qm-guest-agent-network" in argv:
+                        output = '[{"ip-addresses":[{"ip-address":"192.0.2.41"}]}]'
+                    elif "qm-get-config" in argv:
+                        output = config
+                    else:
+                        self.assertEqual(argv[0], "talosctl")
+                        self.assertIn("health", argv)
+                        output = ""
+                    return subprocess.CompletedProcess(argv, 0, stdout=output)
+
+                argv = [str(SCRIPT), "--tofu-state", str(state), "--run-directory", str(run_directory), "--build-record", str(record), "--verify-installed-disk-boot", "--apply"]
+                if selected_client is not None:
+                    argv += ["--talosconfig", str(selected_client)]
+                if scoped:
+                    argv += ["--proxmox-ssh-target", "hv-fixture"]
+                failure = None
+                with mock.patch.object(module.sys, "argv", argv), mock.patch.dict(module.os.environ, {}, clear=True), mock.patch.object(module.subprocess, "run", side_effect=external), contextlib.redirect_stdout(io.StringIO()):
+                    try:
+                        self.assertEqual(module.main(), 0)
+                    except ValueError as error:
+                        failure = str(error)
+                health = [c for c in commands if c[0] == "talosctl"]
+                if accepted:
+                    self.assertIsNone(failure)
+                    configs = [c for c in commands if "qm-get-config" in c]
+                    self.assertEqual(len(configs), 1)
+                    self.assertEqual(len(health), 1)
+                    self.assertLess(commands.index(configs[0]), commands.index(health[0]))
+                    self.assertIn("192.0.2.41", health[0])
+                    self.assertNotIn("192.0.2.99", health[0])
+                    self.assertIn("--wait-timeout=10m", health[0])
+                else:
+                    self.assertEqual(health, [], "ambiguous/fallback disk boot reached native health")
+                    self.assertIsNotNone(failure)
+                    if not scoped or name.startswith("client-"):
+                        self.assertEqual(commands, [], "invalid client or missing scope reached a native probe")
+                for path, content in before.items():
+                    self.assertEqual(path.read_bytes(), content)
+                self.assertEqual([p.name for p in run_directory.iterdir()], ["sentinel"])
+
     def test_cli_upgrade_preserves_digest_identity_for_native_image_store(self) -> None:
         module = lifecycle_module()
         for registry in ("registry.example", "registry.example:5443"):

@@ -63,6 +63,12 @@ variable "vgpu_qemu_agent_enabled" {
   default     = true
 }
 
+variable "vgpu_installed_disk_boot" {
+  description = "Select scsi0-only boot after authenticated installation; false preserves inherited boot order."
+  type        = bool
+  default     = false
+}
+
 variable "vgpu_mdev_attach" {
   description = "Attach the selected vGPU profile only after installed-disk validation."
   type        = bool

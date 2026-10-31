@@ -98,6 +98,7 @@ $VGPU_TFVARS must include the typed confirmation apply-disposable-vgpu-test.
     -state="$VGPU_TOFU_STATE" \
     -var-file="$VGPU_TFVARS" \
     -var="vgpu_mdev_attach=false" \
+    -var="vgpu_installed_disk_boot=false" \
     -out="$VGPU_TOFU_PLAN"
 
   tofu -chdir="$REPO/tofu/vgpu-test" apply \
@@ -179,15 +180,25 @@ record. The following read-only checks assume that validated scope:
 
 ```
 
-Cold reboot the configured VM and independently prove authenticated disk-only
-boot before attaching the selected profile. Require an exact disk-only boot
-configuration, not merely a disk-first prefix such as `scsi0;ide2`; an attached
-installer must not remain a fallback. The strict boot-order contract and real
-cold-boot evidence are still required checkpoints, not consequences of a Ready
-node or the CLI's health verification alone.
+Only after authenticated installation and full bootstrap health, the wrapper
+plans `-var="vgpu_installed_disk_boot=true"` with `vgpu_mdev_attach=false` into
+`${VGPU_TOFU_PLAN}.disk-boot`. Its default `false` omits the boot-order override;
+`true` selects only `scsi0`. Inspect this saved in-place plan and reject VM
+replacement, clone, disk or unrelated changes. The wrapper requires a separate
+confirmation before applying it and cold rebooting through the existing bounded
+helper; do not re-run initial creation/configuration/bootstrap for recovery.
 
-Only after that gate, re-plan with `-var="vgpu_mdev_attach=true"`, apply and cold
-reboot. Require full native bootstrap health and initialized NVIDIA driver
+Independently prove authenticated disk-only boot before attaching the selected
+profile. The public `--verify-installed-disk-boot` mode requires the existing
+nonempty private regular nonsymlink client and explicit hypervisor target before
+any probes, then refreshes QEMU-agent discovery and checks `qm-get-config` before
+health. It rejects fallback orders such as `scsi0;ide2`, missing/duplicate boot
+entries, missing/duplicate/empty/`none` `scsi0` volumes and CD-ROM media. This
+read-only verifier does not reboot or attest the cold boot itself. Real cold-boot
+evidence is still required, not merely a Ready node or a successful health call.
+
+Only after that gate, re-plan with `-var="vgpu_mdev_attach=true"` and
+`-var="vgpu_installed_disk_boot=true"`, apply and cold reboot. Require full native bootstrap health and initialized NVIDIA driver
 before the final toolkit upgrade:
 
 ```sh

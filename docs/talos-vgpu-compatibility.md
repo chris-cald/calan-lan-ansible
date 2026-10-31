@@ -100,6 +100,21 @@ do not chmod an invalid path as a repair. Passing offline checks or recording a
 successful upgrade receipt does not prove disk-only cold boot, staged artifact
 payload identity, GPU allocation, Plex transcoding or end-to-end idempotence.
 
+The separate disk-only checkpoint uses the default-disabled
+`vgpu_installed_disk_boot` OpenTofu input: `false` omits the boot-order override;
+`true` selects only `scsi0`. The runbook enables it only after authenticated
+installation, saves a separate `.disk-boot` plan, requires explicit confirmation,
+then cold reboots before verification and mdev attachment. Its later mdev plan
+preserves disk-only boot. Inspect saved plans for in-place boot-order-only changes;
+never replace the installed VM/disks to validate this gate.
+`--verify-installed-disk-boot` requires an explicit hypervisor target and a
+nonempty private regular nonsymlink client before any probes, then uses fresh
+QEMU-agent discovery and reads the VM configuration before native health. Missing
+or duplicate disk/boot entries, empty/`none` volumes, CD-ROM media and any fallback
+order are rejected. The verifier
+itself is read-only and does not attest that a cold reboot occurred; independent
+cold-boot evidence and authenticated full health remain required.
+
 The protected forks must implement the bounded `vgpu-kernel`, `vgpu-extension`,
 and `vgpu-imager` make targets documented in
 [`talos/vgpu-extension/README.md`](../talos/vgpu-extension/README.md). It still

@@ -946,7 +946,7 @@ header "plan disposable vGPU VM"
 printf 'The protected tfvars must set vgpu_test_apply=true and vgpu_test_confirmation=apply-disposable-vgpu-test.\n'
 run tofu -chdir="$REPO/tofu/vgpu-test" init -backend=false -input=false
 run tofu -chdir="$REPO/tofu/vgpu-test" validate
-run tofu -chdir="$REPO/tofu/vgpu-test" plan -input=false -state="$VGPU_TOFU_STATE" -var-file="$VGPU_TFVARS" -var-file="$PROXMOX_ENDPOINT_TFVARS" -var="vgpu_test_node_name=$PROXMOX_VGPU_NODE" -var="vgpu_test_template_vm_id=$TALOS_TEMPLATE_VM_ID" -var="vgpu_test_vm_id=$VGPU_TEST_VM_ID" -var="vgpu_mdev_attach=false" -out="$VGPU_TOFU_PLAN"
+run tofu -chdir="$REPO/tofu/vgpu-test" plan -input=false -state="$VGPU_TOFU_STATE" -var-file="$VGPU_TFVARS" -var-file="$PROXMOX_ENDPOINT_TFVARS" -var="vgpu_test_node_name=$PROXMOX_VGPU_NODE" -var="vgpu_test_template_vm_id=$TALOS_TEMPLATE_VM_ID" -var="vgpu_test_vm_id=$VGPU_TEST_VM_ID" -var="vgpu_mdev_attach=false" -var="vgpu_installed_disk_boot=false" -out="$VGPU_TOFU_PLAN"
 run tofu -chdir="$REPO/tofu/vgpu-test" show "$VGPU_TOFU_PLAN"
 
 header "create disposable vGPU VM"
@@ -1023,9 +1023,14 @@ source "$VGPU_RUN_DIRECTORY/vgpu-e2e.env"
 [[ "$PVE_NODE" == "$PROXMOX_VGPU_NODE" ]] || fail "OpenTofu returned a different Proxmox node than the protected inventory."
 export KUBECONFIG TALOSCONFIG TALOS_ENDPOINT TALOS_NODE K8S_NODE
 
+header "plan exact installed-disk boot after authenticated installation"
+run tofu -chdir="$REPO/tofu/vgpu-test" plan -input=false -state="$VGPU_TOFU_STATE" -var-file="$VGPU_TFVARS" -var-file="$PROXMOX_ENDPOINT_TFVARS" -var="vgpu_test_node_name=$PROXMOX_VGPU_NODE" -var="vgpu_test_template_vm_id=$TALOS_TEMPLATE_VM_ID" -var="vgpu_test_vm_id=$VGPU_TEST_VM_ID" -var="vgpu_mdev_attach=false" -var="vgpu_installed_disk_boot=true" -out="${VGPU_TOFU_PLAN}.disk-boot"
+run tofu -chdir="$REPO/tofu/vgpu-test" show "${VGPU_TOFU_PLAN}.disk-boot"
+confirm_mutation 'Select scsi0-only boot and cold reboot the authenticated Talos VM without a vGPU?'
+run tofu -chdir="$REPO/tofu/vgpu-test" apply -input=false -state="$VGPU_TOFU_STATE" "${VGPU_TOFU_PLAN}.disk-boot"
+
 header "verify Talos installed-disk boot before vGPU attachment"
 safe_sudo_remote qm-cold-reboot "$VGPU_VM_ID"
-safe_sudo_remote qm-verify-talos-disk-boot "$VGPU_VM_ID"
 run python3 talos/vgpu-extension/provision.py \
   --tofu-state "$VGPU_TOFU_STATE" \
   --run-directory "$VGPU_RUN_DIRECTORY" \
@@ -1037,7 +1042,7 @@ run python3 talos/vgpu-extension/provision.py \
 
 header "attach the vGPU profile and cold reboot"
 confirm_mutation 'Attach the selected vGPU profile and cold reboot the validated Talos VM?'
-run tofu -chdir="$REPO/tofu/vgpu-test" plan -input=false -state="$VGPU_TOFU_STATE" -var-file="$VGPU_TFVARS" -var-file="$PROXMOX_ENDPOINT_TFVARS" -var="vgpu_test_node_name=$PROXMOX_VGPU_NODE" -var="vgpu_test_template_vm_id=$TALOS_TEMPLATE_VM_ID" -var="vgpu_test_vm_id=$VGPU_TEST_VM_ID" -var="vgpu_qemu_agent_enabled=true" -var="vgpu_mdev_attach=true" -out="$VGPU_TOFU_PLAN"
+run tofu -chdir="$REPO/tofu/vgpu-test" plan -input=false -state="$VGPU_TOFU_STATE" -var-file="$VGPU_TFVARS" -var-file="$PROXMOX_ENDPOINT_TFVARS" -var="vgpu_test_node_name=$PROXMOX_VGPU_NODE" -var="vgpu_test_template_vm_id=$TALOS_TEMPLATE_VM_ID" -var="vgpu_test_vm_id=$VGPU_TEST_VM_ID" -var="vgpu_qemu_agent_enabled=true" -var="vgpu_mdev_attach=true" -var="vgpu_installed_disk_boot=true" -out="$VGPU_TOFU_PLAN"
 run tofu -chdir="$REPO/tofu/vgpu-test" apply -input=false -state="$VGPU_TOFU_STATE" "$VGPU_TOFU_PLAN"
 safe_sudo_remote qm-cold-reboot "$VGPU_VM_ID"
 run talosctl --talosconfig "$TALOSCONFIG" --endpoints "$TALOS_ENDPOINT" --nodes "$TALOS_NODE" health --wait-timeout=10m
