@@ -61,8 +61,8 @@ AI and video workloads.
   `read:packages` and can read all three required immutable artifact digests.
   The credential and its native Talos auth document remain outside the checkout.
   No builder credential was copied and no artifact visibility was changed.
-  Authenticated installed-disk Talos is now proven; complete native health and
-  disk-only cold-boot acceptance remain pending.
+  Authenticated installed-disk Talos and complete bootstrap native health are
+  now proven; exact disk-only cold-boot acceptance remains pending.
 - Follow-up Babysitter run: `01M5WJP6RNWRE7V9GE3F59WCG2`. Evidence remains
   outside the checkout; the work item stays active until every real gate passes.
 
@@ -390,9 +390,27 @@ AI and video workloads.
   snapshot/workspace hashes unchanged
   (`canonical-reference-p2-delta-pi-review-result.json`,
   `canonical-reference-p2-review-observer-native.json`). This is fix-only review,
-  not native containerd/deployment proof. Guarded native validation still
-  requires the normal committed checkpoint and fresh original-scope checks;
-  no native upgrade retry or acceptance advance occurred.
+  not native containerd/deployment proof. At that review checkpoint, guarded
+  native validation still required the normal committed checkpoint and fresh
+  original-scope checks; no native upgrade retry or acceptance advance had occurred.
+- The canonical fix was committed as `4601ddb69d8f1af336bd6e3343263efc7b52fbf8`.
+  After a passing fresh read-only preflight and separate explicit operator
+  approval, distinct bootstrap upgrade attempt2 completed in the proven Apple
+  Terminal context: actual native CLI exit zero, worker exit zero, and independent
+  outcome verifier exit zero after 143.24 seconds of native execution. The
+  private receipt, full native health, fresh original-NIC QGA endpoint,
+  authenticated expected version, installed signature enforcement and actual
+  GRID/QEMU-without-toolkit extension set all pass. Original VM configuration and
+  protected state/build/client/kube bytes are unchanged. Evidence:
+  `staged-bootstrap-attempt2-native-worker-exit.json`,
+  `staged-bootstrap-attempt2-native-upgrade-result.json`,
+  `staged-bootstrap-attempt2-native-outcome-observation.json` and
+  `staged-bootstrap-attempt2-native-outcome-observer.json`.
+  This closes bootstrap health recovery, not exact disk-only cold boot or any
+  GPU/GitOps/Plex gate. Attempt1 and all previous failure evidence remain; no
+  rollback is claimed. The retired exit monitor has no recoverable state, so its
+  absence was not used as success proof: actual persisted exit/health records
+  establish this result. Do not relaunch either completed attempt.
 - Sanitized passing receipts: `staged-source-pin-validation.json`,
   `staged-upgrade-receipt-alias-green.json`,
   `staged-upgrade-receipt-race-green-broader.json`,
@@ -407,10 +425,10 @@ AI and video workloads.
   `controller-autocontinuation-live-proof.json`. Failure receipts are retained,
   including the locator/reviewer startup errors with no repository findings.
   Full staged-consumer review and separator-fix verification remain clear.
-  Native payload-content checks now pass, not deployment acceptance. Restored
-  full native health, exact disk-only cold boot, mdev, final toolkit/full health,
-  Flux, MetalLB, Plex endpoint/GPU allocation, actual NVIDIA transcoding and final
-  guarded idempotence remain unaccepted.
+  Native payload-content checks and restored bootstrap full native health now
+  pass. Exact disk-only cold boot, mdev, final toolkit/full health, Flux, MetalLB,
+  Plex endpoint/GPU allocation, actual NVIDIA transcoding and final guarded
+  idempotence remain unaccepted.
 
 ## Dependencies
 
