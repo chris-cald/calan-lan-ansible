@@ -136,6 +136,36 @@ pinned plan. Do not add a redundant cold-reboot helper. Require changed boot ID,
 unchanged original disks/cluster identity, actual guest NVIDIA PCI/driver evidence
 and full native health before any separately guarded final-toolkit upgrade.
 
+Post-apply state evidence must distinguish configuration from derived output.
+A changed `mac_addresses` aggregate may be reconciled only when the locked schema
+marks it optional/computed, the complete original saved resource expression map
+omits it, the configured original NIC is unchanged and that NIC remains in the
+aggregate. Bind the complete resource configuration to a canonical fingerprint
+captured from the original immutable plan with pinned local OpenTofu. Supply the
+expected fingerprint from protected operator metadata outside the untrusted
+state/config JSON; an empty, truncated or substituted expressions dictionary is
+not absence proof. Applied and planned mdev must both match the preserved original
+handoff profile. The preserved pre-attachment state must contain an explicitly
+empty `hostpci` list (`[]`); missing, null or other types do not establish absence.
+Keep every original VM-config line in the preservation comparison so a prior PCI
+line cannot silently disappear. Explicit MAC configuration changes, other optional/computed changes,
+real NIC/disk/boot/VM/lineage drift or a different mdev must still fail. Preserve
+failed attempts and missing receipts as recorded; use a separate read-only
+reconciliation receipt and fresh NVIDIA PCI/proc-driver plus full native health
+proof, never another apply/restart or a broad state refresh to repair evidence.
+Bind the exact consumed before-state and VM-config snapshot paths to their
+original protected evidence names and dedicated historical hashes. Require private
+regular nonsymlink single-link files, consume only validated bytes, then recheck
+those same bindings after proof. A hash for a different named snapshot is not a
+substitute. Compare the complete eight-field PCI representation across the original
+plan, initialized state and native VM configuration; reject missing, extra,
+ambiguous or mismatched options. For the locked provider 0.114.0 only, known unset
+optional booleans expand to false and unset strings to empty strings. Proxmox's
+omitted ROMBAR defaults true, so omission is not equivalent to the provider's
+unset/false value. Do not invent values for unknown plans or new provider versions.
+Require successful HTTP 200 NetBox discovery with a valid result list before the
+explicit original-target fallback; errors do not prove zero exact active matches.
+
 The protected forks must implement the bounded `vgpu-kernel`, `vgpu-extension`,
 and `vgpu-imager` make targets documented in
 [`talos/vgpu-extension/README.md`](../talos/vgpu-extension/README.md). It still

@@ -492,8 +492,161 @@ AI and video workloads.
   `mdev-provider-saved-plan-lifecycle-inspection.json`. The operator separately
   authorized one pinned-plan apply with that provider lifecycle, fresh strict
   guards, private pre-state/config snapshots and actual guest NVIDIA/health
-  verification. This checkpoint records preparation only: no attachment,
-  restart or final-toolkit upgrade has been executed. No rollback is inferred.
+  verification. At that checkpoint, attachment/restart remained unexecuted;
+  no final-toolkit upgrade or rollback was claimed.
+- The authorized mdev attempt has now completed: saved-plan apply and public
+  installed-disk/full-native-health verifier exited zero, and actual guest
+  NVIDIA PCI/driver initialization passed. Worker and outcome observer exited
+  one after 150.54 seconds at the final controller-state guard. The additional
+  delta was `mac_addresses`: optional/computed aggregate output absent from the
+  saved configuration, alongside the intended `hostpci` change. Configured NIC,
+  original disks/boot/VM identity and controller lineage remain unchanged; the
+  original NIC is retained in the refreshed aggregate. Protected non-state
+  input bytes, before/post-failure state snapshots, native backup and GPU evidence
+  are preserved. The final receipt was not written. Evidence:
+  `mdev-native-attachment-failure-boundary.json`,
+  `mdev-native-attachment-postfailure-state-classification.json` and
+  `mdev-native-attachment-unconfigured-mac-classification.json`.
+  Preserve the failed result and never relaunch/reapply or restart to repair it.
+- Ranked reconciliation hypotheses: (1) the post-state guard misclassifies an
+  unconfigured optional/computed aggregate as configuration (supported by saved
+  config/schema/delta); (2) actual NIC/disk/boot drift (refuted by unchanged VM
+  config and configured state); (3) wrong controller/VM identity (refuted by
+  preserved lineage/identities and advanced serial). The operator approved a
+  narrow offline red-green fix at the saved-plan/config/state/schema boundary,
+  independent public-snapshot read-only review, then fresh native read-only
+  scope/GPU/full-health proof. Explicit MAC configuration and real NIC/disk/boot/
+  lineage changes must still fail. Do not broadly ignore optional/computed
+  fields, refresh or mutate controller state, or advance mdev/toolkit acceptance
+  before actual reconciliation proof. No final-toolkit authority is added.
+- The original state-guard failure was reproduced twice offline at that exact
+  JSON boundary (`mdev-reconciliation-state-guard-red.json` and
+  `mdev-reconciliation-state-guard-red-repeat.json`).
+  Three sequential red-green slices cover the narrow unconfigured aggregate,
+  preserved controller/VM identity and complete saved-config proof. Focused and
+  broader fixtures now pass 31 cases plus an optimized-Python security rejection
+  (`mdev-reconciliation-state-guard-final-green.json`); explicit MAC and other
+  optional/computed changes, real NIC/disk/boot/VM/lineage drift, wrong mdev and
+  incomplete proof remain rejected. A distinct mutation-free native reconciler
+  was prepared for independent public-snapshot review; fresh native
+  reconciliation remains unrun. The original failed worker/result and all state
+  snapshots remain bound and unchanged. Normal checkpoint commit and separate
+  fresh read-only native proof still precede acceptance.
+- The independent isolated public-snapshot review completed with native exit
+  zero, but its outcome observer exited one with `changes-required`: 37 actual
+  read-only tool calls, all 14 required source/context files read, no error stop,
+  and snapshot/source hashes unchanged at observation. Three P1 findings remain:
+  the fresh VM-config branch still rejects attached `hostpci` before requiring
+  it; applied/planned mdev must also bind to the preserved handoff profile; and
+  an arbitrary/truncated expressions dictionary is not a trusted completeness
+  proof. Evidence: `mdev-reconciliation-review-result.json` and
+  `mdev-reconciliation-review-outcome-observer.json`. Source inspection confirms
+  the gaps; preserve this review and fix each with a failing public-boundary
+  regression, minimal correction and focused/broader green, then independently
+  review the delta. No native reconciliation, reapply, reboot, refresh or toolkit
+  work is authorized by this failed code review. Mdev acceptance remains false.
+- Three sequential public-boundary red-green slices now address those P1s:
+  the actual reconciler accepts one correctly attached mdev and rejects detached,
+  substituted or duplicate devices before fresh QGA; applied and planned mdev
+  bind to the preserved handoff profile; and a complete resource-config
+  fingerprint is frozen from the original immutable plan via pinned local
+  OpenTofu, then supplied as trusted context outside untrusted JSON. The operator
+  chose that fingerprint boundary. Truncated/substituted configuration cannot
+  manufacture absence proof. Original reviewed sources and all red evidence are
+  preserved (`mdev-reconciliation-attached-vm-p1-confirmed-red.json`,
+  `mdev-reconciliation-handoff-binding-p1-red.json`,
+  `mdev-reconciliation-config-fingerprint-p1-red.json`). Focused/broader green:
+  37 state cases, three missing/invalid/wrong trusted-context rejections, nine
+  real-reconciler external-boundary traces and 19 unchanged GPU cases, including
+  optimized-Python security rejection
+  (`mdev-reconciliation-three-p1-final-green.json`). The trace uses only synthetic
+  files and faked external subprocess/HTTPS boundaries, not protected inputs or
+  target commands. Independent delta review, normal commit and fresh native
+  read-only proof remain required; no original apply/reboot/refresh is repeated.
+- The independent P1 delta review completed with native exit zero and outcome
+  observer exit one (`changes-required`): 28 read-only calls, all 17 required
+  source/context files read, no error stop and unchanged snapshot/source hashes
+  at observation. Two P1 findings remain: integrity-bind the actual before-state
+  and VM-config snapshot paths consumed by the reconciler with dedicated frozen
+  hashes before and after proof; and bind the complete effective PCI options,
+  including `rombar`, to the approved plan rather than allow any value. Evidence:
+  `mdev-reconciliation-p1-delta-review-result.json` and
+  `mdev-reconciliation-p1-delta-review-outcome-observer.json`.
+  Preserve this review; add focused regressions/minimal corrections, broaden
+  checks and independently review the next delta. Native reconciliation and
+  mdev/toolkit acceptance remain blocked; no target probe or mutation occurred.
+- The operator chose exact locked-provider effective PCI values, without a new
+  plan or VM change. Sequential real public-boundary reds reproduced consumed
+  snapshot pointer substitution and unplanned ROMBAR acceptance at both state
+  and VM-config seams. Corrections bind the actual consumed snapshot paths,
+  privacy/type/link properties and dedicated hashes to preserved historical
+  evidence, cache validated bytes and recheck after proof. One shared projection
+  compares all eight PCI fields, preserving provider unset/false versus Proxmox
+  omitted/true ROMBAR semantics; wrong, missing, extra and duplicate options fail.
+  Complete raw PCI values are frozen from the unchanged original plan, not from
+  current unvalidated state. Parent inspection also found and reproduced a
+  NetBox fail-open: failed HTTP discovery was treated as zero exact matches.
+  Successful HTTP 200 plus a valid results list is now required before the
+  original-target fallback. Evidence: `mdev-reconciliation-consumed-baseline-p1-red.json`,
+  `mdev-reconciliation-complete-pci-state-p1-red.json`,
+  `mdev-reconciliation-complete-pci-vm-config-p1-red.json`,
+  `mdev-reconciliation-netbox-fail-closed-red.json` and their green receipts.
+  Focused checks pass 46 state cases plus three trusted-context rejections,
+  28 real-reconciler external-boundary traces, 19 unchanged GPU cases and optimized
+  security rejection. Those traces use synthetic files/fake external boundaries
+  and deliberately stop before real QGA; they are not native full-proof success.
+  Both historical reviews and prior source versions remain preserved. A new
+  independent delta review, normal checkpoint commit and fresh native read-only
+  GPU/full-health reconciliation are still required. No target contact, reapply,
+  reboot, state refresh, toolkit activation or acceptance advance occurred.
+- The baseline/PCI/NetBox delta reviewer has finished; no native review worker
+  remains active. Native exit was zero, but the outcome observer exited one with
+  `changes-required`: 22 read-only calls, all 19 required source/context files
+  read, settled/no error stop and unchanged source/snapshot hashes at observation
+  (`mdev-reconciliation-baseline-pci-delta-review-result.json`). It reported two
+  P1s. One is confirmed by actual failing JSON-CLI regressions: missing or null
+  pre-attachment `hostpci` must not stand in for an explicitly empty list
+  (`mdev-reconciliation-explicit-empty-before-pci-red.json`). The second claim,
+  that both VM-config snapshots drop PCI lines, is refuted: only current-config
+  PCI lines are filtered; all original lines remain in the comparison. A
+  synthetic public external-boundary check against the unchanged frozen worker
+  rejects an original unmanaged PCI line before QGA
+  (`mdev-reconciliation-baseline-pci-review-prior-pci-countercheck.json`). Preserve
+  the raw review and this counterevidence; it is not overall clearance. Next:
+  minimal explicit-empty-list correction, persistent missing/null and prior-PCI
+  regressions, focused/broader validation and a new independent changed-source
+  delta review before normal commit/fresh native read-only proof. The user-observed
+  lack of active workers reflects the completed reviewer, not authorization to
+  relaunch it (`mdev-reconciliation-review-worker-observation.json`). No target
+  probe, mutation, native reconciliation or acceptance advancement occurred.
+- The confirmed explicit-empty pre-attachment PCI P1 now has a persistent
+  public-CLI red and the minimal one-conditional correction: require `hostpci`
+  to equal `[]`, not merely be falsy. Missing/null, empty object/string, false
+  and zero are rejected. The prior-PCI VM-config countercheck is now persistent
+  too, without changing the already-correct native worker/comparison. Evidence:
+  `mdev-reconciliation-explicit-empty-before-pci-persistent-red.json`,
+  `mdev-reconciliation-explicit-empty-before-pci-focused-green.json` and
+  `mdev-reconciliation-explicit-empty-before-pci-broader-green.json`.
+  Focused/broader green covers 52 state cases, three trusted-context rejections,
+  29 real-worker fake external-boundary traces, 19 unchanged GPU cases and
+  optimized-Python security rejection; stack/diff checks pass. Original reviewed
+  sources and all failed results remain preserved. A new independent changed-source
+  delta review is still required, followed by normal commit and fresh read-only
+  native GPU/full-health reconciliation. No reviewer/native gate was relaunched,
+  no target was contacted or changed, and no acceptance flag advanced.
+- The explicit-empty-baseline changed-source delta review has now genuinely
+  cleared: native exit zero, outcome observer zero, settled `clear` with no
+  findings, 21 read-only calls and all 20 required source/context files read.
+  All 21 snapshot/instruction files and mapped sources were unchanged at
+  observation; every actual tool path stayed inside the public snapshot.
+  Evidence: `mdev-reconciliation-empty-baseline-delta-review-result.json` and
+  `mdev-reconciliation-empty-baseline-delta-review-public-path-check.json`.
+  Preserve all historical failed reviews and counterevidence. This is only code
+  clearance: normal checkpoint commit and fresh separately guarded native
+  read-only scope/NVIDIA GPU/full-health reconciliation remain unperformed.
+  Mdev/toolkit, hardware transcode and end-to-end idempotence acceptance remain
+  false; no target operation or new mutation authority was inferred. Record the
+  normal checkpoint in `mdev-reconciliation-checkpoint-commit.json` before native proof.
 - Sanitized passing receipts: `staged-source-pin-validation.json`,
   `staged-upgrade-receipt-alias-green.json`,
   `staged-upgrade-receipt-race-green-broader.json`,
