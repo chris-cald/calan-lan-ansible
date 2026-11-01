@@ -473,12 +473,27 @@ AI and video workloads.
   `exact-disk-only-native-cold-boot-acceptance-reconciliation.json`.
   Only `authenticatedColdDiskBoot` advances; no rollback or full-workflow
   idempotence is claimed. Do not relaunch the completed apply/cold-boot worker.
-- The next operator-approved slice is read-only original-scope/full-health and
-  GPU parent/profile/mapping/capacity validation plus a private mdev-only plan.
-  Keep disk-only boot enabled; reject replacement, disk or unrelated configured
-  changes. Attachment, any required reboot and final-toolkit upgrade require
-  separate guarded authority and actual native proof. No such mutation or GPU
-  acceptance is recorded here.
+- The subsequent read-only mdev-plan validation passed in Apple Terminal:
+  collector, worker and outcome observer exited zero after 12.59 seconds.
+  Fresh original scope, exact disk-only boot, full bootstrap native health and
+  approved GPU parent/mapping/profile/capacity pass. The private saved plan is
+  one original-VM in-place `hostpci` update, preserving `scsi0`-only boot and
+  rejecting replacement, disks or unrelated configuration changes. VM config
+  and protected state/client/build/kube/tfvars bytes remain unchanged. Evidence:
+  `mdev-readonly-native-observation.json` and
+  `mdev-readonly-native-plan-health-boundary.json`. Capacity is not reserved;
+  recheck before any apply. No mdev/GPU acceptance advances from plan success.
+- Locked provider `bpg/proxmox` 0.114.0 marks `hostpci` changes restart-required.
+  Its source and the actual saved plan confirm `reboot_after_update=true`:
+  update the PCI configuration, shut down the agent-enabled VM (force-stop may
+  occur after its existing timeout), wait stopped, then start and wait running.
+  No extra cold-reboot helper is needed. Evidence:
+  `mdev-provider-attachment-lifecycle-facts.json` and
+  `mdev-provider-saved-plan-lifecycle-inspection.json`. The operator separately
+  authorized one pinned-plan apply with that provider lifecycle, fresh strict
+  guards, private pre-state/config snapshots and actual guest NVIDIA/health
+  verification. This checkpoint records preparation only: no attachment,
+  restart or final-toolkit upgrade has been executed. No rollback is inferred.
 - Sanitized passing receipts: `staged-source-pin-validation.json`,
   `staged-upgrade-receipt-alias-green.json`,
   `staged-upgrade-receipt-race-green-broader.json`,

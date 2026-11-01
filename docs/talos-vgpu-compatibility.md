@@ -125,6 +125,17 @@ are preserved; the intended boot-order controller-state change is recorded.
 Git. Mdev/final toolkit and GPU/Plex/transcoding/idempotence gates remain unaccepted;
 see the [active work item](../backlog/wi-vgpu-talos-compatibility-spike.md).
 
+The subsequent native read-only mdev-only plan also passes, with original VM and
+protected input bytes unchanged (`mdev-readonly-native-plan-health-boundary.json`).
+Plan success is not attachment or reserved capacity. The locked provider's
+`hostpci` update path and the actual plan's `reboot_after_update=true` require a
+provider-managed shutdown/start; its shutdown can force-stop after the existing
+timeout. Authorize that disruption separately, recheck fresh scope/health and
+mapping/profile/capacity, preserve pre-state/config snapshots, then apply only the
+pinned plan. Do not add a redundant cold-reboot helper. Require changed boot ID,
+unchanged original disks/cluster identity, actual guest NVIDIA PCI/driver evidence
+and full native health before any separately guarded final-toolkit upgrade.
+
 The protected forks must implement the bounded `vgpu-kernel`, `vgpu-extension`,
 and `vgpu-imager` make targets documented in
 [`talos/vgpu-extension/README.md`](../talos/vgpu-extension/README.md). It still
