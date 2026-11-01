@@ -61,8 +61,9 @@ AI and video workloads.
   `read:packages` and can read all three required immutable artifact digests.
   The credential and its native Talos auth document remain outside the checkout.
   No builder credential was copied and no artifact visibility was changed.
-  Authenticated installed-disk Talos and complete bootstrap native health are
-  now proven; exact disk-only cold-boot acceptance remains pending.
+  Authenticated installed-disk Talos, complete bootstrap native health and exact
+  authenticated disk-only cold boot are now proven. Mdev/final toolkit and all
+  GPU/GitOps/Plex gates remain unaccepted.
 - Follow-up Babysitter run: `01M5WJP6RNWRE7V9GE3F59WCG2`. Evidence remains
   outside the checkout; the work item stays active until every real gate passes.
 
@@ -411,7 +412,8 @@ AI and video workloads.
   rollback is claimed. The retired exit monitor has no recoverable state, so its
   absence was not used as success proof: actual persisted exit/health records
   establish this result. Do not relaunch either completed attempt.
-- Exact disk-only cold boot is the next unaccepted gate. The operator chose
+- At the following offline checkpoint, exact disk-only cold boot was still
+  unaccepted. The operator chose
   `vgpu_installed_disk_boot=false` to preserve the previous omitted/inherited
   boot-order behavior, with `true` selecting only `scsi0`, and approved the same
   isolated read-only Pi CLI review route. No new privileged operation is added.
@@ -453,6 +455,30 @@ AI and video workloads.
   `exact-disk-only-p2-delta-review-observer-native.json`). This clears the code
   delta only. Normal commit and fresh protected provider/scope/plan validation
   still precede any separately authorized live cold-boot acceptance.
+- The reviewed disk-only safeguards were committed as
+  `6acfa28ac43312e98f3c2b45262a24c77d7c88b0`. Actual native validation with the
+  existing locked provider passed and saved one original-VM in-place
+  boot-order-only plan. After separate explicit operator approval, that pinned
+  plan and one existing guarded cold stop/start completed in Apple Terminal.
+  Apply, committed public installed-disk verifier, worker and outcome observer
+  all exited zero; native execution took 182.27 seconds. Exact `scsi0`-only boot,
+  changed native boot ID, fresh original-NIC QGA, authenticated expected version,
+  approved kernel/signature enforcement, GRID/QEMU without toolkit/mdev and full
+  native health pass. Original disks and controller lineage/identity are
+  preserved. The intended controller boot-order state change is recorded;
+  client/build/kube/tfvars bytes remain unchanged. Private pre-apply state/config
+  snapshots and the health receipt are retained. Evidence:
+  `exact-disk-only-native-cold-boot-observation.json`,
+  `exact-disk-only-native-cold-boot-health-boundary.json` and
+  `exact-disk-only-native-cold-boot-acceptance-reconciliation.json`.
+  Only `authenticatedColdDiskBoot` advances; no rollback or full-workflow
+  idempotence is claimed. Do not relaunch the completed apply/cold-boot worker.
+- The next operator-approved slice is read-only original-scope/full-health and
+  GPU parent/profile/mapping/capacity validation plus a private mdev-only plan.
+  Keep disk-only boot enabled; reject replacement, disk or unrelated configured
+  changes. Attachment, any required reboot and final-toolkit upgrade require
+  separate guarded authority and actual native proof. No such mutation or GPU
+  acceptance is recorded here.
 - Sanitized passing receipts: `staged-source-pin-validation.json`,
   `staged-upgrade-receipt-alias-green.json`,
   `staged-upgrade-receipt-race-green-broader.json`,
@@ -467,9 +493,9 @@ AI and video workloads.
   `controller-autocontinuation-live-proof.json`. Failure receipts are retained,
   including the locator/reviewer startup errors with no repository findings.
   Full staged-consumer review and separator-fix verification remain clear.
-  Native payload-content checks and restored bootstrap full native health now
-  pass. Exact disk-only cold boot, mdev, final toolkit/full health, Flux, MetalLB,
-  Plex endpoint/GPU allocation, actual NVIDIA transcoding and final guarded
+  Native payload-content checks, restored bootstrap full native health and exact
+  authenticated disk-only cold boot now pass. Mdev, final toolkit/full health,
+  Flux, MetalLB, Plex endpoint/GPU allocation, actual NVIDIA transcoding and final guarded
   idempotence remain unaccepted.
 
 ## Dependencies

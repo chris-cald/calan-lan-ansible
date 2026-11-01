@@ -115,6 +115,16 @@ order are rejected. The verifier
 itself is read-only and does not attest that a cold reboot occurred; independent
 cold-boot evidence and authenticated full health remain required.
 
+The protected disposable proof has now passed that complete checkpoint using
+reviewed commit `6acfa28ac43312e98f3c2b45262a24c77d7c88b0`: actual pinned-plan
+apply, one guarded cold stop/start and the public verifier completed with zero
+exits, a changed boot ID, exact disk-only boot and full authenticated health.
+Original disks, controller lineage and protected client/build/kube/tfvars bytes
+are preserved; the intended boot-order controller-state change is recorded.
+`exact-disk-only-native-cold-boot-health-boundary.json` records the proof outside
+Git. Mdev/final toolkit and GPU/Plex/transcoding/idempotence gates remain unaccepted;
+see the [active work item](../backlog/wi-vgpu-talos-compatibility-spike.md).
+
 The protected forks must implement the bounded `vgpu-kernel`, `vgpu-extension`,
 and `vgpu-imager` make targets documented in
 [`talos/vgpu-extension/README.md`](../talos/vgpu-extension/README.md). It still
