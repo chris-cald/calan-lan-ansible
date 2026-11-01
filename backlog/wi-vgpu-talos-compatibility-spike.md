@@ -647,6 +647,71 @@ AI and video workloads.
   Mdev/toolkit, hardware transcode and end-to-end idempotence acceptance remain
   false; no target operation or new mutation authority was inferred. Record the
   normal checkpoint in `mdev-reconciliation-checkpoint-commit.json` before native proof.
+- The reviewed documentation checkpoint is now committed and validated in
+  `mdev-reconciliation-checkpoint-commit.json`: exact two-file scope, normal
+  hooks, DCO and all 705 unrelated paths preserved, no push or target change.
+  The operator explicitly chose this checkout's existing unsigned-commit policy
+  (`mdev-reconciliation-checkpoint-signing-policy-decision.json`); the separate
+  fork-source GPG/DCO and kernel/GRID trust remain unchanged. The overly strict
+  signing-config preflight failure is preserved, not bypassed silently.
+- Distinct native read-only launch/outcome adapters and an exclusive native exit
+  recorder are now offline-green after actual reds. Twenty-four synthetic-home
+  cases cover launch acceptance versus actual outcome, replay/input/plan/old
+  evidence rejection, false apply authority, required GPU/full health, unchanged
+  current state, receipt binding/privacy/link safety, actual worker exits and a
+  late exit-receipt symlink that cannot clobber a client. An intermediate false
+  pass on a receipt-validation exception was reproduced and fixed by resetting
+  acceptance in the exception path; its failed green/classification are retained.
+  Evidence: `mdev-reconciliation-native-adapter-red.json`,
+  `mdev-reconciliation-native-command-red.json`,
+  `mdev-reconciliation-native-adapter-and-command-green.json` and
+  `mdev-reconciliation-native-adapter-broader-validation.json`. The previously
+  cleared native worker/state/PCI/GPU code is unchanged; broader 52 state,
+  three trusted-context, 29 external-boundary and 19 GPU checks still pass.
+  Only a private final-gate draft exists. Independent review of these new
+  adapters and a normal checkpoint must precede publishing final native launch
+  bindings and the separate read-only Apple Terminal gate. No native operation
+  or acceptance advancement has occurred.
+- The native-adapter review completed native zero/observer one with
+  `changes-required`, 18 read-only calls/all 18 required files and unchanged
+  source/snapshot hashes at observation; every actual tool path was public-only
+  (`mdev-reconciliation-native-adapter-review-result.json`). Its two claims of
+  `open('w')` contradict the frozen source: all three receipt writes already use
+  exclusive `open('x')`. Unchanged-observer symlink/existing-file countercases
+  confirm no protected input or prior evidence overwrite. The raw failed review
+  is retained, not relabeled as clearance.
+- A genuine nearby replay gap was separately reproduced: a pre-existing launch
+  receipt could still request GUI dispatch if the private optional marker list
+  omitted that receipt. The minimal correction makes the fixed open-request and
+  launch-receipt guards mandatory before dispatch. Existing checker cases now
+  pass 28 scenarios including both no-overwrite counterexamples and the actual
+  replay regression (`mdev-reconciliation-native-launch-replay-red.json` and
+  `mdev-reconciliation-native-launch-replay-green.json`). No observer rewrite,
+  new architecture or target operation was needed. Focused changed-source review
+  remains required before the actual read-only native gate.
+- The operator removed one-iteration-per-message pacing and authorized progress
+  through ready steps in this same run until a genuine failure/input/approval or
+  asynchronous wait, without polling/self-prompt loops or new general-purpose
+  scaffolding. After fresh read-only original-VM identity/NVIDIA/full-health
+  proof passes, the exact already-built final toolkit may be activated through
+  the reviewed upgrade CLI/guest power cycle and strict pre/post checks, followed
+  by the previously approved isolated deployment/transcode/idempotence path.
+  Authority: `continuous-progress-and-conditional-final-toolkit-authority.json`;
+  Task 12 remains blocked by Tasks 11/10. No toolkit apply is allowed before that
+  proof, and no host/reinstall/extra-target/credential/trust/cleanup authority is added.
+- Focused replay-delta confirmation now genuinely clears the existing native
+  adapters: native zero/observer zero, settled `clear`/no findings, 27 read-only
+  calls and all 19 required files read, source/snapshot hashes unchanged at
+  observation and every actual tool path within the public snapshot. Evidence:
+  `mdev-reconciliation-native-replay-delta-review-result.json` and
+  `mdev-reconciliation-native-replay-delta-review-public-path-check.json`.
+  Preserve the previous failed review and exclusive-open counterevidence.
+  Record the final adapter checkpoint in
+  `mdev-reconciliation-native-adapter-checkpoint-commit.json`, then publish the
+  existing read-only gate's exact source/metadata/current-state bindings and run
+  fresh original-scope/NVIDIA/full-health proof in the proven Apple Terminal
+  context. Code clearance alone advances no mdev/toolkit/transcode/idempotence
+  acceptance; the conditional toolkit approval remains gated by real proof.
 - Sanitized passing receipts: `staged-source-pin-validation.json`,
   `staged-upgrade-receipt-alias-green.json`,
   `staged-upgrade-receipt-race-green-broader.json`,

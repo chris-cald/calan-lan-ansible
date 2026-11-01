@@ -165,6 +165,11 @@ omitted ROMBAR defaults true, so omission is not equivalent to the provider's
 unset/false value. Do not invent values for unknown plans or new provider versions.
 Require successful HTTP 200 NetBox discovery with a valid result list before the
 explicit original-target fallback; errors do not prove zero exact active matches.
+Native launch acceptance is not proof of completion: preserve distinct actual
+worker/verifier exits, outcome and private receipt checks. Any observation or
+receipt-validation exception must reset acceptance to false. Record the native
+worker exit exclusively so a late link cannot overwrite protected inputs; retain
+all markers and never relaunch completed work to repair a receipt.
 
 The protected forks must implement the bounded `vgpu-kernel`, `vgpu-extension`,
 and `vgpu-imager` make targets documented in
