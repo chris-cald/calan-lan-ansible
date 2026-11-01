@@ -712,6 +712,24 @@ AI and video workloads.
   fresh original-scope/NVIDIA/full-health proof in the proven Apple Terminal
   context. Code clearance alone advances no mdev/toolkit/transcode/idempotence
   acceptance; the conditional toolkit approval remains gated by real proof.
+- The actual separate native READ-ONLY reconciliation now passed in the proven
+  Apple Terminal context: worker, native result, public installed-disk/full-health
+  verifier and outcome observer all exited zero in 12.55 seconds. Fresh original
+  host/node/VM/NIC-QGA identity, exact scsi0 plus approved mapped mdev, authenticated
+  approved kernel/effective signatures, bootstrap without toolkit, actual NVIDIA
+  PCI/proc driver initialization and full native health all passed. Current
+  post-mdev controller state and every protected non-state input are byte-unchanged;
+  original failed apply/result/snapshots and missing old health receipt remain
+  preserved. Only the distinct new private GPU/health proof is accepted.
+  Evidence: `mdev-native-reconciliation-health-boundary.json`,
+  `mdev-native-reconciliation-observation.json` and
+  `mdev-native-reconciliation-acceptance-reconciliation.json`.
+  Only required `mdev` acceptance advanced; Tasks 11/10 are complete. No reapply,
+  power change, state refresh, rollback claim, toolkit or transcode acceptance
+  was inferred. Record this factual boundary in
+  `mdev-native-reconciliation-proof-checkpoint-commit.json`; the user's conditional
+  exact-final-toolkit approval can now proceed via the existing reviewed CLI and
+  its strict fresh pre/post native health/driver guards on the original VM only.
 - Sanitized passing receipts: `staged-source-pin-validation.json`,
   `staged-upgrade-receipt-alias-green.json`,
   `staged-upgrade-receipt-race-green-broader.json`,
