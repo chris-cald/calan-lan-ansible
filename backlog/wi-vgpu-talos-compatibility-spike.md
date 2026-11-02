@@ -730,6 +730,38 @@ AI and video workloads.
   `mdev-native-reconciliation-proof-checkpoint-commit.json`; the user's conditional
   exact-final-toolkit approval can now proceed via the existing reviewed CLI and
   its strict fresh pre/post native health/driver guards on the original VM only.
+- Final-toolkit activation is now genuinely complete through the existing
+  reviewed final-upgrade CLI: actual native exit zero, exact approved immutable
+  final receipt and strict pre/post native health passed. A separate read-only
+  observation then completed all 12 official-client probes with zero exits,
+  including fresh original-NIC QGA/Kubernetes node binding, actual approved
+  kernel, effective `module.sig_enforce=1`, NVIDIA proc driver, installed toolkit
+  extension, completed CDI generation and running persistence service. Every
+  current state/non-state byte and all historical failed evidence remain intact.
+  Evidence: `final-toolkit-health-boundary.json`,
+  `final-toolkit-acceptance-reconciliation.json` and `post-final-readonly1-result.json`.
+  The initial log-only observer lacked a kernel field; actual native proc evidence
+  closed that gap without repeating upgrade. Task 12 is complete. No Kubernetes
+  GPU allocation, Flux, MetalLB, Plex endpoint/transcode or idempotence is claimed.
+- Live discovery found one Ready, control-plane-tainted node and seven Running
+  core pods, but no Flux/MetalLB/Plex, GPU capacity, RuntimeClass or storage class.
+  The operator chose a minimal disposable overlay: retain node taints/Talos config,
+  scoped tolerations/NVIDIA runtime/plugin and a uniquely owned retained static
+  10Gi Plex PV/PVC on this original VM, no formatting/storage controller/volume
+  reuse. Existing origin plus a new disposable proof branch and separate protected
+  repository-read-only Flux key are explicitly approved; production refs and
+  publisher credentials remain untouched
+  (`isolated-plex-deployment-and-netbox-access-decision.json`, Task 13).
+- NetBox IPAM permission diagnosis is corrected: the earlier HTTP 403 was a
+  Cloudflare browser-signature response from one client, not evidence of missing
+  NetBox RBAC. The already-proven native HTTP client validates prefix and tag
+  reads with HTTP 200 on NetBox 4.6; no token, WAF, TLS or proxy policy changed
+  (`netbox-effective-read-permissions-validation.json`). The generic candidate
+  `metallb` tag does not exist, and no approved allocation selector/pool was supplied.
+  Task 14 must resolve that real operator-allocation boundary without guessed
+  LAN/DHCP space or unnecessary permission expansion. Task 15 waits for Tasks
+  13/14 before MetalLB/Plex, actual NVIDIA transcode and guarded idempotence.
+  Record the final-toolkit factual checkpoint in `final-toolkit-proof-checkpoint-commit.json`.
 - Sanitized passing receipts: `staged-source-pin-validation.json`,
   `staged-upgrade-receipt-alias-green.json`,
   `staged-upgrade-receipt-race-green-broader.json`,
