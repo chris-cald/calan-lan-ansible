@@ -762,6 +762,42 @@ AI and video workloads.
   LAN/DHCP space or unnecessary permission expansion. Task 15 waits for Tasks
   13/14 before MetalLB/Plex, actual NVIDIA transcode and guarded idempotence.
   Record the final-toolkit factual checkpoint in `final-toolkit-proof-checkpoint-commit.json`.
+- Direct service discovery now replaces the superseded manual fingerprint/DHCP
+  prompt. Existing `gh` authentication read the complete repository deploy-key
+  list: its sole prior key differed from the prepared Flux key. One explicitly
+  approved registration installed only the exact prepared key; independent API
+  readback proves `read_only=true`, one exact match and unchanged prior keys.
+  The single approved post-correction exact-key `git ls-remote` then exited zero
+  with existing host trust and no agent/owner credential fallback. Evidence:
+  `gh-existing-repository-deploy-key-read-outcome.json`,
+  `gh-exact-flux-reader-key-registration-outcome.json`,
+  `flux-reader-after-actual-registration-read-check-outcome.json` and
+  `isolated-flux-access-verified.private.json`. Preserve both old authentication
+  failures and completed registration; do not repeat them. No Flux deployment
+  acceptance is implied by source access.
+- Firewalla MCP startup failed because declared runtime dependencies were absent.
+  The operator approved restoration from its unchanged lockfile with install
+  scripts disabled and only while no local dependency directory existed. Actual
+  install zero in 4.35 seconds changed the offline resolution red exit one to
+  green zero; all 68 preexisting source/lock/build file bytes and modes, Git
+  refs/status and MCP configuration remained unchanged. One approved reconnect
+  exposed 19 tools, without pairing/key/configuration changes or cleanup
+  (`firewalla-locked-runtime-restore-outcome.json`,
+  `firewalla-locked-runtime-reconnect-observation.json`, completed Task 16).
+- An authenticated read supplied actual DHCP ranges, gateway and matching LAN
+  interface/subnet. Only a private DHCP/interface projection was retained from
+  that existing result; no repeat router read or actual addresses belong here
+  (`firewalla-authoritative-dhcp-read-boundary.json`). The preexisting VLAN-tool
+  redactor also disclosed unrelated Wi-Fi/mesh string-key fields in the tool
+  response. Actual values are not repeated or copied into work-item artifacts.
+  Broad configuration reads stopped; synthetic-only testing at the real public
+  tool callback reproduced the privacy failure with desired zero/actual one
+  (`firewalla-get-vlans-synthetic-redaction-red-outcome.json`). Task 17 and
+  `firewalla-redaction-defect-work-item.json` track containment; source fix,
+  rebuild/reconnect and any credential/network rotation need separate authority.
+  Do not treat DHCP exclusion alone as a reserved/free MetalLB allocation; static
+  reservations, existing allocations and explicit pool approval remain gates.
+  Checkpoint evidence: `direct-source-and-dhcp-discovery-checkpoint-commit.json`.
 - Sanitized passing receipts: `staged-source-pin-validation.json`,
   `staged-upgrade-receipt-alias-green.json`,
   `staged-upgrade-receipt-race-green-broader.json`,
