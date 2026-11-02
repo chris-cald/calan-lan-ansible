@@ -798,6 +798,31 @@ AI and video workloads.
   Do not treat DHCP exclusion alone as a reserved/free MetalLB allocation; static
   reservations, existing allocations and explicit pool approval remain gates.
   Checkpoint evidence: `direct-source-and-dhcp-discovery-checkpoint-commit.json`.
+- The separately approved Firewalla source repair is now committed as
+  `aca28593a7bc7508785833104baffc42e3293209`, with normal repository hooks,
+  existing signing policy and DCO; no push or replacement signing identity.
+  Exact string `key` fields are masked through generic, JSON-preserving recursion;
+  an explicitly approved VPN final-output guard closes the other reviewed path.
+  Six persistent synthetic tests invoke real VLAN/VPN callbacks, preserve
+  non-string fields and literal JSON prototype-named properties, and leave inputs
+  unchanged. Each accepted review finding has a separate failing regression and
+  passing correction; all three failed reviews and original/build versions remain
+  intact. The fourth public-only review actually settled clear, native/observer
+  zero, all 13 required whole-file reads, all 14 hash bindings unchanged and every
+  actual tool path public (`firewalla-json-own-property-delta-review-result.json`).
+  Committed TypeScript build, all six tests and original reproduction exit zero
+  (`firewalla-committed-redaction-build-validation-outcome.json`).
+  One approved adapter reconnect loaded the committed build and 19 tools.
+  A separate bounded native SDK check called only the real compiled `get_vlans`
+  once: all eight sensitive string fields were masked, with zero unmasked fields;
+  only DHCP data was projected privately, not the broad reply
+  (`firewalla-committed-native-vlan-privacy-check-outcome.json`). Existing key and
+  MCP-configuration bytes remained unchanged; no live VPN, router-setting,
+  credential-rotation or IPAM writes occurred. This clears Task 17's forward
+  output-safety gate, not the historical transcript exposure: owner credential
+  rotation remains separate. Resume only private, minimal read-only projections;
+  static/IPAM exclusions and explicit reserved-pool approval still gate MetalLB,
+  and no Flux/Plex/transcode/idempotence acceptance advances here.
 - Sanitized passing receipts: `staged-source-pin-validation.json`,
   `staged-upgrade-receipt-alias-green.json`,
   `staged-upgrade-receipt-race-green-broader.json`,
