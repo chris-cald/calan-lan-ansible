@@ -55,15 +55,47 @@ AI and video workloads.
   broader checks, a new commit, and guarded live validation.
 - Do not advance past failed gates: baseline platform, custom kernel, custom
   kernel plus vGPU extension, authenticated install, authenticated cold disk
-  reboot, mdev, Flux, MetalLB, Plex reachability, GPU allocation, actual NVIDIA
-  hardware transcoding, then final guarded idempotence.
+  reboot, mdev, Flux, the explicitly approved proof load balancer below, Plex
+  reachability, GPU allocation, actual NVIDIA hardware transcoding, then final
+  guarded idempotence.
 - Registry access is resolved: the dedicated expiring token grants exactly
   `read:packages` and can read all three required immutable artifact digests.
   The credential and its native Talos auth document remain outside the checkout.
   No builder credential was copied and no artifact visibility was changed.
   Authenticated installed-disk Talos, complete bootstrap native health and exact
-  authenticated disk-only cold boot are now proven. Mdev/final toolkit and all
-  GPU/GitOps/Plex gates remain unaccepted.
+  authenticated disk-only cold boot are now proven. Separate read-only mdev
+  reconciliation and final-toolkit full native health also passed; this does not
+  rewrite the failed original attachment outcome or accept GPU/GitOps/Plex gates.
+- DHCP scope amendment: the operator explicitly selected a guarded kube-vip DHCP
+  proof instead of the not-yet-deployed MetalLB plan. This changes the prospective
+  proof load-balancer gate only; retain historical false MetalLB evidence and
+  amend the same run's acceptance contract without changing replayed task inputs.
+  Static Candidate A was not approved. Source/image pinning, offline checks,
+  public-only review and real lease acquisition, renewal, expiry safety,
+  collision avoidance and restart proof remain mandatory. A one-shot lease or
+  a source review is not a durable VIP proof. The documented experimental DHCP
+  behavior is not waived. Scoped guest macvlan/network capabilities are allowed
+  after validation, not Proxmox-host privilege expansion, machine-configuration
+  or taint changes, extra generic lease daemons, router/IPAM writes or cleanup.
+  No DHCP request or new load balancer has been deployed. Authority:
+  `dhcp-kube-vip-guarded-proof-authority.json`. The official source candidate is
+  v1.3.1 at `6da770eac1eed9409a9feaccda3d782c94424c24`. Task 19's independent
+  public-only audit completed native zero/observer one with `changes-required`:
+  42 read-only public calls, all 13 required whole files covered, all 197
+  snapshot/source hashes unchanged. It identified active-lease expiry/error,
+  changed-address datapath and pre-existing-interface ownership hazards. These
+  are source findings, not live runtime reproductions. Parent source inspection
+  substantiates the expiry/error and ownership hazards; changed-address behavior
+  still needs real-boundary reproduction including service-watch side effects.
+  Official upstream main has identical bytes in the three affected core files;
+  the known merged lifecycle fix is not clearance, and no fixed image is verified.
+  The operator separately authorized a bounded offline TDD repair at real DHCP
+  and Service APIs with isolated synthetic external peers, minimum fixes/tests,
+  public-only review and a normal local commit. Preserve pristine source and the
+  failed review. This does not authorize publication, credentials/new signing
+  identities, upstream submissions or any live change. Task 20 remains open;
+  the current process/acceptance bytes and historical false MetalLB flag remain
+  untouched (`kube-vip-dhcp-bounded-offline-repair-authority.json`).
 - Follow-up Babysitter run: `01M5WJP6RNWRE7V9GE3F59WCG2`. Evidence remains
   outside the checkout; the work item stays active until every real gate passes.
 

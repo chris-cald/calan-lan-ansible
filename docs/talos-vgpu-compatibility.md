@@ -122,8 +122,9 @@ exits, a changed boot ID, exact disk-only boot and full authenticated health.
 Original disks, controller lineage and protected client/build/kube/tfvars bytes
 are preserved; the intended boot-order controller-state change is recorded.
 `exact-disk-only-native-cold-boot-health-boundary.json` records the proof outside
-Git. Mdev/final toolkit and GPU/Plex/transcoding/idempotence gates remain unaccepted;
-see the [active work item](../backlog/wi-vgpu-talos-compatibility-spike.md).
+Git. At that checkpoint, mdev/final toolkit and GPU/Plex/transcoding/idempotence
+remained unaccepted; later separate proofs and current gates are recorded in the
+[active work item](../backlog/wi-vgpu-talos-compatibility-spike.md).
 
 The subsequent native read-only mdev-only plan also passes, with original VM and
 protected input bytes unchanged (`mdev-readonly-native-plan-health-boundary.json`).
@@ -178,3 +179,32 @@ requires a disposable mediated-device VM proof and Flux device-plugin/workload
 validation. See
 [self-supported vGPU architecture](self-supported-vgpu-architecture.md) for the ownership and
 instrumentation model.
+
+## Approved disposable DHCP-backed Plex proof
+
+For the active disposable proof only, the operator replaced the not-yet-deployed
+MetalLB plan with kube-vip DHCP. Keep historical false MetalLB results unchanged;
+change the prospective acceptance gate only at an explicitly recorded scope
+amendment, without changing historical task inputs during same-run replay. Do not
+mark either load-balancer implementation passed merely because scope changed.
+The static address proposal remains unapproved; DHCP acquisition alone is not
+proof of enduring exclusive address ownership.
+
+Before a live DHCP request or cluster mutation, pin upstream source and image,
+validate lease-lifecycle feasibility, perform focused offline checks and a
+public-only independent review, then use the existing guarded apply boundaries.
+The documented experimental DHCP behavior must prove acquisition, renewal,
+fail-closed expiry/reacquisition, collision avoidance and stable restart identity.
+Stop on an unsupported lifecycle rather than adding an unapproved helper daemon
+or claiming an expired lease remains reserved. Neither a source review nor one
+successful DHCP acknowledgment satisfies these native gates.
+
+Keep the original VM/NIC/disks/kernel, effective module-signature enforcement,
+Talos configuration and node taints unchanged. Only scoped guest macvlan/network
+capabilities are authorized after validation; do not expand Proxmox-host
+privileges, reuse an unowned interface, enable UPnP/tunnels/firewall workarounds,
+or write router/IPAM settings. Preserve owned retained static 10Gi Plex storage
+and separate read-only Flux credentials. Fresh original-NIC QEMU discovery,
+explicit private kubeconfig validation and strict health remain required before
+apply. This proof-specific exception does not change other clusters' load-balancer
+defaults or imply Flux/Plex/GPU/transcoding/idempotence acceptance.
