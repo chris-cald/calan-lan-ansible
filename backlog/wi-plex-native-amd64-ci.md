@@ -113,3 +113,19 @@ preflight step log and `preflight.log` from artifact `14145516276`, through an
 approved Actions read tool or a sanitized operator-provided copy. Do not share
 credentials or extract existing tokens. No source/test/build acceptance is
 claimed, and all downstream publication/deployment gates remain blocked.
+
+### Actions-read configuration decision
+
+The operator selected `enable_actions_reads`: configure the existing GitHub MCP
+connection for authenticated log/artifact retrieval using existing credentials,
+without new tokens or publication/deployment authority. The documented narrow
+addition is `X-MCP-Toolsets: default` plus
+`X-MCP-Tools: actions_list,actions_get,get_job_logs`, preserving any existing
+custom selections and authentication.
+
+Oppi's supported config PATCH cannot update headers. A credential-free exact
+text edit was attempted only against a minimal URL-only GitHub entry; it did not
+match, so nothing was changed. The parent did not inspect credential-bearing
+configuration, extract tokens, replace the entire server entry, or restart the
+server. A protected owner-side header merge and session reload (or a suitable
+credential-safe configuration tool) remains necessary before evidence retrieval.
