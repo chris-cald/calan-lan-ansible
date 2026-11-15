@@ -94,3 +94,15 @@ Document skips explicitly and preserve partial/failed attempts.
   registry digests. Actual CA package/bundle provenance remains a publication
   prerequisite. Native run results, artifact acceptance and DCO recheck remain
   pending until the completed run is examined.
+
+### First native attempt: preflight failure
+
+Run `43674026655` completed with failure in **Verify native disposable runner
+and source**. The accounting step also failed because no package results existed;
+compilation, package execution and image build were skipped. Evidence upload
+succeeded. This run establishes neither native test passes nor an image artifact.
+
+The failure is preserved. Delegate `plex-native-ci` is diagnosing the preflight
+from public runner/check evidence without credential extraction, target access,
+privilege escalation or speculative retries. The item stays running for that
+repair investigation; all publication/deployment acceptance remains blocked.
