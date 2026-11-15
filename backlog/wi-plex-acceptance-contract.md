@@ -45,7 +45,8 @@ Inherit the [parent safety contract](wi-plex-completion.md).
 ## Tasks
 
 - [x] Inventory the actual future evaluator and its required gates read-only.
-- [ ] Prepare the smallest prospective change and obtain parent approval.
+- [x] Prepare and independently review an offline prospective draft.
+- [ ] Obtain precise contract approval and satisfy adoption prerequisites.
 - [ ] Validate and independently review it before dependent live work.
 
 ## Acceptance Criteria
@@ -69,8 +70,15 @@ must remain distinguishable; a process edit is not deployment acceptance.
 An offline draft preserves the original dispatch boundary and historical MetalLB
 predicate until an explicit new prospective receipt. Independent review found
 that its receipt validator accepted any syntactically valid source commit; the
-worker is correcting it to require the exact approved candidate, with a failing
+worker corrected it to require the exact approved candidate, with a failing
 wrong-source regression first. Initial 116 offline cases passed but did not
 cover this defect; those passes are not clearance. Precise contract approval,
 actual adapter/native-replay verification, real observation verifier, adoption
 and live evidence all remain outstanding.
+
+The corrected draft landed as commit `74679b8` after independent clearance for
+**draft landing only**. Parent reran the focused suite successfully; the reviewer
+independently confirmed 117 passing tests, the exact source pin and patch hashes.
+See the [draft handoff](../tests/fixtures/plex-acceptance/README.md) and
+[offline test suite](../tests/test_plex_prospective_acceptance.mjs). The active
+process was not changed and no prospective receipt was issued.

@@ -14,6 +14,8 @@ priority: high
 links:
   reference:
     - '[[wi-plex-completion]]'
+  evidence:
+    - https://github.com/chris-cald/kube-vip/actions/runs/43674026655
 tags:
   - hitl
   - plex
@@ -74,7 +76,21 @@ Document skips explicitly and preserve partial/failed attempts.
 - Parent freshly verified PR 1860 remains open at the exact candidate SHA, then
   created [ci/plex-kube-vip-f86d864](https://github.com/chris-cald/kube-vip/tree/ci/plex-kube-vip-f86d864)
   from that SHA through GitHub MCP. The upstream PR branch was not modified.
-- Branch creation is the only completed remote mutation at this checkpoint.
-  Workflow review/upload, native execution and image build remain pending.
+- Initially branch creation was the only remote mutation. Subsequently the
+  corrected workflow was independently cleared and uploaded as fork-only commit
+  [48ec62f01264e54086fe0d69de4f6e459f172b2c](https://github.com/chris-cald/kube-vip/commit/48ec62f01264e54086fe0d69de4f6e459f172b2c).
+  [Native Actions run 43674026655](https://github.com/chris-cald/kube-vip/actions/runs/43674026655)
+  was confirmed `in_progress` at upload. A launch is not acceptance.
 - Independent public-source preflight and publication-plan delegates completed
   their read-only preparation. No target operation or publication occurred.
+- Independent CI review found the initial reporter enforced only 42 mandatory
+  regressions. The correction adds exactly the three omitted VIP names and six
+  missing/skipped negative cases: 24 VIP + 21 services = 45 required passes.
+  Parent reran all 8 Python harness tests and 54 Ruby assertions successfully.
+  The namespace-dependent identity test remains a separately reported gap.
+- No privileged BuildKit container is created; the harness explicitly checks
+  the existing hosted Docker daemon's default driver. Build artifacts are
+  Docker-save archives with separately verified config/layer identities, not
+  registry digests. Actual CA package/bundle provenance remains a publication
+  prerequisite. Native run results, artifact acceptance and DCO recheck remain
+  pending until the completed run is examined.
