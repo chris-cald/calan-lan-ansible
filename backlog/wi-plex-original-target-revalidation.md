@@ -15,6 +15,8 @@ tags:
   - plex
   - vgpu
 links:
+  depends_on:
+    - '[[wi-plex-image-publication]]'
   reference:
     - '[[wi-plex-completion]]'
 ---
@@ -59,8 +61,7 @@ authority. Reuse no ambient or newly selected target.
 
 ## Relationships
 
-- `part_of`: [[wi-plex-completion]]
-- `depends_on`: [[wi-plex-image-publication]]
+- `part_of`: wi-plex-completion
 
 ## Evidence
 

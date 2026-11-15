@@ -15,6 +15,8 @@ tags:
   - plex
   - vgpu
 links:
+  depends_on:
+    - '[[wi-plex-flux-nvidia-plex-storage]]'
   reference:
     - '[[wi-plex-completion]]'
 ---
@@ -58,8 +60,7 @@ hardware proof; actual playback remains mandatory.
 
 ## Relationships
 
-- `part_of`: [[wi-plex-completion]]
-- `depends_on`: [[wi-plex-flux-nvidia-plex-storage]]
+- `part_of`: wi-plex-completion
 
 ## Evidence
 

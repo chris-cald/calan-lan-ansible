@@ -15,6 +15,9 @@ tags:
   - plex
   - vgpu
 links:
+  depends_on:
+    - '[[wi-plex-gpu-hardware-playback]]'
+    - '[[wi-plex-kube-vip-rollout]]'
   reference:
     - '[[wi-plex-completion]]'
 ---
@@ -53,9 +56,7 @@ Delegation describes responsibility, not completed execution or mutation authori
 
 ## Relationships
 
-- `part_of`: [[wi-plex-completion]]
-- `depends_on`: [[wi-plex-gpu-hardware-playback]]
-- `depends_on`: [[wi-plex-kube-vip-rollout]]
+- `part_of`: wi-plex-completion
 
 ## Evidence
 

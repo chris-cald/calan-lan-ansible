@@ -15,6 +15,9 @@ tags:
   - plex
   - vgpu
 links:
+  depends_on:
+    - '[[wi-plex-kube-vip-rollout]]'
+    - '[[wi-plex-original-target-revalidation]]'
   reference:
     - '[[wi-plex-completion]]'
 ---
@@ -61,9 +64,7 @@ deployed. Verify a fresh rendered diff against the acceptance contract.
 
 ## Relationships
 
-- `part_of`: [[wi-plex-completion]]
-- `depends_on`: [[wi-plex-kube-vip-rollout]]
-- `depends_on`: [[wi-plex-original-target-revalidation]]
+- `part_of`: wi-plex-completion
 
 ## Evidence
 

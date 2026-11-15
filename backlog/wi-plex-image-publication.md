@@ -11,6 +11,8 @@ status: paused
 status_reason: blocked
 priority: high
 links:
+  depends_on:
+    - '[[wi-plex-native-amd64-ci]]'
   reference:
     - '[[wi-plex-completion]]'
 tags:
@@ -76,8 +78,32 @@ existing repair authority alone did not cover them. Live apply remains separate.
 
 ## Relationships
 
-- `part_of`: [[wi-plex-completion]]
-- `depends_on`: [[wi-plex-native-amd64-ci]]
+- `part_of`: wi-plex-completion
+
+## Read-only publication preparation
+
+Delegate `plex-artifact-publication-plan` checked GitHub's primary package
+visibility documentation. Making a package public is **irreversible and applies
+to every version in that package**, not merely the candidate tag. Inspect any
+existing versions before applying the recorded package-wide approval; stop on
+unexpected scope. No package existence or current visibility is assumed.
+
+The documented visibility operation requires a package-admin web UI action:
+account Packages → kube-vip → Package settings → Change visibility → Public.
+There is no documented REST/GraphQL visibility mutation, and the exposed GitHub
+MCP toolset cannot perform this setting change. Do not invent an endpoint,
+extract a token, or broaden credentials. If the package is private after the
+validated publication, the owner must perform this approved step before
+anonymous pull proof can proceed.
+
+The current build draft uses Docker-save artifacts from the hosted daemon's
+default builder, not a complete OCI layout. Do not assert digest-preserving OCI
+promotion or equate its archive checksum/config ID with a registry digest.
+Publication design must verify the actual resulting registry manifest and source
+binding before any target consumption. No publication has occurred.
+
+References: [GitHub visibility rules](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility#configuring-visibility-of-packages-for-your-personal-account),
+[Packages REST reference](https://docs.github.com/en/rest/packages/packages).
 
 ## Evidence
 

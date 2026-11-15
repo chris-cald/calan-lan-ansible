@@ -15,6 +15,8 @@ tags:
   - plex
   - vgpu
 links:
+  depends_on:
+    - '[[wi-plex-idempotence-acceptance]]'
   reference:
     - '[[wi-vgpu-talos-compatibility-spike]]'
     - '[[wi-plex-acceptance-contract]]'
@@ -85,8 +87,8 @@ artifact, credential or target binding is linked here.
 
 ## Tasks and dependency graph
 
-The table is a navigation summary; authored `depends_on` edges in each item's
-Relationships section are authoritative. Child `part_of` edges are containment,
+The table is a navigation summary; authored frontmatter `links.depends_on`
+edges are authoritative for execution. Child body `part_of` edges are containment,
 not execution dependencies, so they do not create a cycle with this completion
 item's final acceptance dependency.
 
@@ -95,7 +97,7 @@ item's final acceptance dependency.
 | [wi-plex-native-amd64-ci](wi-plex-native-amd64-ci.md) | None; exact-source CI authority only | `plex-native-ci`: native validation and non-publishing build |
 | [wi-plex-image-publication](wi-plex-image-publication.md) | Native amd64 CI | `plex-artifact-publication-plan`: read-only plan; parent publishes only after approval |
 | [wi-plex-original-target-revalidation](wi-plex-original-target-revalidation.md) | Verified publication/pull | `plex-deployment-preflight-plan`: read-only original-target preflight |
-| [wi-plex-acceptance-contract](wi-plex-acceptance-contract.md) | Original-target revalidation | Parent: prospective contract amendment, independent review |
+| [wi-plex-acceptance-contract](wi-plex-acceptance-contract.md) | Original-target revalidation | `plex-acceptance-contract`: isolated draft; `plex-contract-independent-review`: review; parent-only adoption |
 | [wi-plex-kube-vip-rollout](wi-plex-kube-vip-rollout.md) | Publication, original target, contract amendment | Parent only: guarded rollout plus all real DHCP lease scenarios |
 | [wi-plex-flux-nvidia-plex-storage](wi-plex-flux-nvidia-plex-storage.md) | DHCP rollout/proof and original target | Parent only: approved isolated Flux change/reconciliation |
 | [wi-plex-gpu-hardware-playback](wi-plex-gpu-hardware-playback.md) | Flux/NVIDIA/Plex/storage | Parent only: actual allocation and hardware playback |
@@ -151,7 +153,7 @@ names identify delegated responsibilities, not successful worker completion.
 
 ## Relationships
 
-- `depends_on`: [[wi-plex-idempotence-acceptance]]
+Execution dependencies are declared in frontmatter `links.depends_on`.
 
 ## DV operation and validation
 
@@ -209,3 +211,19 @@ unrelated docs to hide these errors.
   `--dry-run`, then actual metadata transition. No item marked completed.
 - `git diff --check`: passes. No deployment, remote command, dependency install,
   global config change, or private runtime evidence inspection was performed.
+
+### Execution-state validation correction
+
+After the parent landed the graph and transitioned only CI to `running`, strict
+lint failed: the installed DV body extractor treated the first `part_of`
+wikilink as a dependency while omitting later body dependency lines. The failure
+was reproduced independently in an isolated fixture, not bypassed by changing
+item states or disabling validation.
+
+The supported representation now puts all 12 execution edges in frontmatter
+`links.depends_on` and keeps eight body `part_of` edges as plain IDs. Graph
+projection retains the same semantics. Strict frontmatter and backlog validation
+pass with CI truthfully running and downstream items gated. Negative fixtures
+confirmed publication/rollout still reject unsatisfied prerequisites. DV source
+and global configuration were not changed; its parser defect remains upstream
+work rather than a hidden local tool patch.

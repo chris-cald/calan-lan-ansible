@@ -15,6 +15,8 @@ tags:
   - plex
   - vgpu
 links:
+  depends_on:
+    - '[[wi-plex-original-target-revalidation]]'
   reference:
     - '[[wi-plex-completion]]'
 ---
@@ -34,13 +36,15 @@ a false flag.
 The parent must record approval of the precise prospective contract amendment
 and preserve the original contract and evidence. The prior DHCP scope decision
 supports the proposal, not an unreviewed process rewrite. Process/controller
-state and protected approval receipts remain outside this checkout. Agents may
-review sanitized contracts read-only; the parent is the sole mutation writer.
+state and protected approval receipts remain outside this checkout. Delegate `plex-acceptance-contract` prepares code/tests in its isolated worktree;
+`plex-contract-independent-review` reviews the draft read-only. The parent alone
+may adopt a reviewed amendment into the active process after its explicit gate.
+Agents do not mutate runtime journals, results or targets.
 Inherit the [parent safety contract](wi-plex-completion.md).
 
 ## Tasks
 
-- [ ] Inventory the actual future evaluator and its required gates read-only.
+- [x] Inventory the actual future evaluator and its required gates read-only.
 - [ ] Prepare the smallest prospective change and obtain parent approval.
 - [ ] Validate and independently review it before dependent live work.
 
@@ -54,11 +58,19 @@ Inherit the [parent safety contract](wi-plex-completion.md).
 
 ## Relationships
 
-- `part_of`: [[wi-plex-completion]]
-- `depends_on`: [[wi-plex-original-target-revalidation]]
+- `part_of`: wi-plex-completion
 
 ## Evidence
 
 No contract amendment has been executed by creating this item. Private runtime
 artifacts are not linked or copied here. Original and amended contract evidence
 must remain distinguishable; a process edit is not deployment acceptance.
+
+An offline draft preserves the original dispatch boundary and historical MetalLB
+predicate until an explicit new prospective receipt. Independent review found
+that its receipt validator accepted any syntactically valid source commit; the
+worker is correcting it to require the exact approved candidate, with a failing
+wrong-source regression first. Initial 116 offline cases passed but did not
+cover this defect; those passes are not clearance. Precise contract approval,
+actual adapter/native-replay verification, real observation verifier, adoption
+and live evidence all remain outstanding.

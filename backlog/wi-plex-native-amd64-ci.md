@@ -4,19 +4,20 @@ id: wi-plex-native-amd64-ci
 title: Validate and build exact kube-vip source on native amd64
 summary: Validate and build exact kube-vip source on native amd64 without expanding approved scope.
 owner: plex-native-ci
+assignee: plex-native-ci
 type: work-item
 subtype: task
 lifecycle: active
-status: ready
-status_reason: scheduled
+status: running
+status_reason: implementation
 priority: high
+links:
+  reference:
+    - '[[wi-plex-completion]]'
 tags:
   - hitl
   - plex
   - vgpu
-links:
-  reference:
-    - '[[wi-plex-completion]]'
 ---
 
 # Validate and build exact kube-vip source on native amd64
@@ -43,7 +44,7 @@ Delegation describes responsibility, not completed execution or mutation authori
 
 ## Tasks
 
-- [ ] Confirm prerequisites and explicit authority with the parent.
+- [x] Confirm prerequisites and explicit authority with the parent.
 - [ ] Execute only the bounded scope above and preserve original evidence.
 - [ ] Submit actual results for independent review before any status advancement.
 
@@ -57,10 +58,23 @@ Delegation describes responsibility, not completed execution or mutation authori
 
 ## Relationships
 
-- `part_of`: [[wi-plex-completion]]
+- `part_of`: wi-plex-completion
 
 ## Evidence
 
 No completion evidence is asserted by this item. Keep protected runtime evidence
 outside the checkout; record only sanitized results and public source/CI links.
 Document skips explicitly and preserve partial/failed attempts.
+
+### Delegation and preparation checkpoint
+
+- Delegate `plex-native-ci` prepared a separate-worktree implementation with
+  red/green offline tests; parent requested a follow-up correction to avoid
+  creating a privileged BuildKit container. Initial work is retained, not erased.
+- Parent freshly verified PR 1860 remains open at the exact candidate SHA, then
+  created [ci/plex-kube-vip-f86d864](https://github.com/chris-cald/kube-vip/tree/ci/plex-kube-vip-f86d864)
+  from that SHA through GitHub MCP. The upstream PR branch was not modified.
+- Branch creation is the only completed remote mutation at this checkpoint.
+  Workflow review/upload, native execution and image build remain pending.
+- Independent public-source preflight and publication-plan delegates completed
+  their read-only preparation. No target operation or publication occurred.

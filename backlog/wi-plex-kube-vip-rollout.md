@@ -15,6 +15,10 @@ tags:
   - plex
   - vgpu
 links:
+  depends_on:
+    - '[[wi-plex-image-publication]]'
+    - '[[wi-plex-original-target-revalidation]]'
+    - '[[wi-plex-acceptance-contract]]'
   reference:
     - '[[wi-plex-completion]]'
 ---
@@ -66,10 +70,7 @@ not a full provisioning-runbook replay.
 
 ## Relationships
 
-- `part_of`: [[wi-plex-completion]]
-- `depends_on`: [[wi-plex-image-publication]]
-- `depends_on`: [[wi-plex-original-target-revalidation]]
-- `depends_on`: [[wi-plex-acceptance-contract]]
+- `part_of`: wi-plex-completion
 
 ## Evidence
 
