@@ -3,20 +3,20 @@ $schema: schemas/plex-work-item.json
 id: wi-plex-image-publication
 title: Approve and publish the verified kube-vip image by digest
 summary: Approve and publish the verified kube-vip image by digest without expanding approved scope.
+owner: plex-artifact-publication-plan
 type: work-item
 subtype: task
-lifecycle: draft
-status: draft
-status_reason: awaiting-approval
+lifecycle: active
+status: paused
+status_reason: blocked
 priority: high
-owner: plex-artifact-publication-plan
+links:
+  reference:
+    - '[[wi-plex-completion]]'
 tags:
   - hitl
   - plex
   - vgpu
-links:
-  reference:
-    - '[[wi-plex-completion]]'
 ---
 
 # Approve and publish the verified kube-vip image by digest
@@ -24,24 +24,41 @@ links:
 ## Goal
 
 Prepare a minimal publication and pull-verification plan for the exact CI-validated
-candidate. After separate explicit approval, the parent publishes only the
-approved artifact to the approved repository and verifies immutable digest pulls.
+candidate. Under the conditional `public_publish_pull` decision below, the parent
+publishes only the verified artifact and proves an anonymous digest-pinned pull
+on the original target. Validation and image identity must pass first.
 
 ## Approval gate and delegation
 
-Planning is read-only and delegated; publication is NOT approved. Parent must
-obtain approval for destination, visibility, scoped publisher authority and exact
-artifact before any registry write. Do not create credentials/signing identities
-or silently reuse another workflow's publisher authority. No live rollout here.
+Planning is read-only and delegated; the parent remains the sole mutation writer.
+The user selected `public_publish_pull` via the parent's ask interaction:
+
+- After native validation and image-identity gates pass, publish the patched
+  `ghcr.io/chris-cald/kube-vip` artifact under its source-SHA image tag, bound to
+  `f86d86485743b3ee84626b50511495810c79839e`.
+- Make THIS package public; no other package visibility changes are authorized.
+- Prove an anonymous repository-plus-digest pull on the original protected target
+  only, using the approved original bindings. Do not deploy a workload to prove
+  the pull or accept a controller-only pull as original-target evidence.
+- No `latest`, upstream publication, Git release tag, new target, credentials or
+  signing identities. Do not expand permissions or silently borrow another
+  workflow's publisher authority; stop if existing approved authority is
+  insufficient.
+- No live workload apply. It still requires a separate later typed gate.
+
+This supersedes the earlier publication/visibility/pull approval-pending state,
+not the validation prerequisite. Publication is paused pending prerequisite
+proof; this decision is not an execution or image-identity receipt.
 
 All work inherits the [parent safety and evidence contract](wi-plex-completion.md).
 Delegation describes responsibility, not completed execution or mutation authority.
 
 Prefer promotion of the exact verified OCI artifact via Actions `GITHUB_TOKEN`
-with separately approved minimal package authority; never create a Git release
-tag, because all tag pushes trigger upstream publish/latest. Publication,
-visibility, intended-identity digest pull and live apply require distinct
-confirmations; existing repair authority excludes them.
+within existing approved minimal package authority; never create a Git release
+tag, because all tag pushes trigger upstream publish/latest. The source-SHA tag
+above is a container-image tag, not a Git tag. The new decision explicitly covers
+publication, this package's visibility and original-target anonymous pull;
+existing repair authority alone did not cover them. Live apply remains separate.
 
 ## Tasks
 
@@ -52,9 +69,9 @@ confirmations; existing repair authority excludes them.
 ## Acceptance Criteria
 
 - [ ] Independently check the native CI evidence, exact source SHA, workflow revision, build inputs and artifact checksum; no unverified rebuild or mutable-tag substitution.
-- [ ] Record explicit publication approval and minimal permissions outside Git; keep only a sanitized approval outcome here. Publication is performed by the parent sole mutation writer.
+- [ ] Bind the recorded `public_publish_pull` decision to passed validation/image-identity evidence and existing minimal publisher permissions outside Git. The parent alone publishes the approved source-SHA image tag and changes only this package to public; preserve actual write/readback receipts.
 - [ ] Capture actual registry publication result, repository-plus-sha256 digest, Linux/amd64 manifest and source provenance. If a rebuild is required, rebind and validate its inputs/output rather than claiming byte identity.
-- [ ] Independently pull the exact digest with the intended scoped read-only access and verify manifest/platform/content; preserve denied or mismatched attempts. Resolve private runtime access through protected intake only.
+- [ ] Independently verify THIS package's public visibility, then prove an anonymous exact-digest pull on the original target and verify manifest/platform/content. Bind fresh original-target identity before the bounded pull without new credentials, targets or workload apply; preserve denied/mismatched attempts. Controller pulls or a pre-existing cached image alone do not prove this gate.
 - [ ] Prove the published artifact is the accepted rebase candidate, not the old local 0bbc image. No rebase image is currently published; this criterion remains unchecked until real publication/pull evidence exists.
 
 ## Relationships
@@ -64,6 +81,9 @@ confirmations; existing repair authority excludes them.
 
 ## Evidence
 
-No completion evidence is asserted by this item. Keep protected runtime evidence
+The `public_publish_pull` choice is recorded above as a sanitized decision receipt
+and in the parent item; publication, visibility readback and target pull remain
+unexecuted by this documentation session. No completion evidence is asserted.
+Keep protected runtime evidence
 outside the checkout; record only sanitized results and public source/CI links.
 Document skips explicitly and preserve partial/failed attempts.

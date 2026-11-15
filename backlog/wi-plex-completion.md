@@ -57,8 +57,31 @@ documentation task:
 - No rebase image is published; old local image `0bbc` is an invalid replacement.
   No kube-vip DHCP deployment or Plex deployment is accepted. No real GPU-backed
   Plex playback or final end-to-end idempotence is accepted.
-- Fork GitHub Actions validation/build ONLY is approved. Publication, visibility,
-  intended-identity digest pulls and live apply remain separate approval gates.
+- At graph creation, fork GitHub Actions validation/build ONLY was approved;
+  publication, visibility, intended-identity pulls and live apply were pending.
+  The later `public_publish_pull` decision below authorizes only the conditional
+  publication/public-visibility/original-target anonymous pull slice. Live apply
+  remains behind its separate typed gate.
+
+## Decision receipt: public_publish_pull
+
+The parent reports the user's explicit ask selection `public_publish_pull`.
+After validation and image-identity gates pass, the parent may publish the patched
+`ghcr.io/chris-cald/kube-vip` source-SHA image tag for
+`f86d86485743b3ee84626b50511495810c79839e`, make THIS package public and perform
+original-target anonymous digest-pinned pull proof. No `latest`, upstream
+publication, Git release tag, new credentials, new signing identity or new target
+is authorized. Existing approved authority only; stop if it is insufficient.
+No live workload apply is authorized: a separate later typed gate is mandatory.
+
+This is a sanitized decision receipt, not CI, image-identity, registry, pull or
+deployment evidence. The [publication item](wi-plex-image-publication.md) remains
+blocked by native validation/image identity and records the exact acceptance
+boundaries. Its DV state is `paused` / `blocked`, not completed or dispatch-ready.
+All other item states and execution dependencies remain unchanged. Fresh
+original-target identity is mandatory before the approved anonymous pull;
+the downstream revalidation item still gates deployment. No private approval
+artifact, credential or target binding is linked here.
 
 ## Tasks and dependency graph
 
@@ -167,7 +190,7 @@ command above. That aggregate command exits zero despite those diagnostics;
 its output is byte-identical before and after this change. Do not migrate
 unrelated docs to hide these errors.
 
-### Documentation validation checkpoint
+### Initial graph documentation validation checkpoint
 
 - `work-management lint-frontmatter --strict`: all 10 backlog files pass.
 - `backlog validate --format json --fail-on warning`: exit zero; 10 files,
