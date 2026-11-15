@@ -1,0 +1,66 @@
+---
+$schema: schemas/plex-work-item.json
+id: wi-plex-native-amd64-ci
+title: Validate and build exact kube-vip source on native amd64
+summary: Validate and build exact kube-vip source on native amd64 without expanding approved scope.
+owner: plex-native-ci
+type: work-item
+subtype: task
+lifecycle: active
+status: ready
+status_reason: scheduled
+priority: high
+tags:
+  - hitl
+  - plex
+  - vgpu
+links:
+  reference:
+    - '[[wi-plex-completion]]'
+---
+
+# Validate and build exact kube-vip source on native amd64
+
+## Goal
+
+Run native Linux amd64 GitHub Actions validation and a non-publishing image
+build in [chris-cald/kube-vip](https://github.com/chris-cald/kube-vip), using an
+isolated branch/workflow that checks out the exact source
+[f86d86485743b3ee84626b50511495810c79839e](https://github.com/chris-cald/kube-vip/commit/f86d86485743b3ee84626b50511495810c79839e).
+Keep [upstream PR 1860](https://github.com/kube-vip/kube-vip/pull/1860) and its
+head unchanged. The workflow revision is separate from the tested source SHA.
+
+## Approval gate and delegation
+
+Fork GitHub Actions validation/build ONLY is approved. No registry publication,
+credential expansion, signing identity, upstream PR mutation or target access.
+The delegated CI worker prepares/validates the isolated workflow; the parent
+coordinates authorized repository writes. Any source fix needs a new decision
+because this item validates the exact candidate, not a moving branch.
+
+All work inherits the [parent safety and evidence contract](wi-plex-completion.md).
+Delegation describes responsibility, not completed execution or mutation authority.
+
+## Tasks
+
+- [ ] Confirm prerequisites and explicit authority with the parent.
+- [ ] Execute only the bounded scope above and preserve original evidence.
+- [ ] Submit actual results for independent review before any status advancement.
+
+## Acceptance Criteria
+
+- [ ] Prove the runner is native Linux amd64 (not amd64 emulation on ARM), log toolchain/runner versions and exact source checkout, and retain the public run URL and job exits.
+- [ ] Use TDD for workflow/source behavior: observe a failing offline contract, make the smallest correction, run focused then relevant broader checks, and review before the authorized Actions execution.
+- [ ] Run all 45 real DHCP tests (24 vip, 21 services) plus complete vip, instance and services suites. Preserve every result/skip and give each skip a reason and coverage impact; no continue-on-error or skip additions to hide failures.
+- [ ] Re-exercise unchanged upstream TestRecoverEgressAfterEndpointLoss on native amd64. Require no unexplained failure; an environment or upstream classification is not a green test. A remaining failure blocks downstream acceptance pending a separate explicit decision.
+- [ ] Build Linux/amd64 from the exact source without push; bind artifact identity/checksum and build inputs to that source and workflow run. Confirm PR 1860 HEAD and DCO remain unchanged. Build success is not publication or live acceptance.
+
+## Relationships
+
+- `part_of`: [[wi-plex-completion]]
+
+## Evidence
+
+No completion evidence is asserted by this item. Keep protected runtime evidence
+outside the checkout; record only sanitized results and public source/CI links.
+Document skips explicitly and preserve partial/failed attempts.

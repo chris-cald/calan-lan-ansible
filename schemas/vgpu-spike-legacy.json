@@ -1,0 +1,40 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Preserved vGPU spike metadata",
+  "description": "Routes only the historical spike without rewriting its legacy in-progress status or evidence. Closure requires a separately reviewed lifecycle decision.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "$schema",
+    "id",
+    "title",
+    "type",
+    "status",
+    "subtype",
+    "priority"
+  ],
+  "properties": {
+    "$schema": {
+      "const": "schemas/vgpu-spike-legacy.json"
+    },
+    "id": {
+      "const": "wi-vgpu-talos-compatibility-spike"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "type": {
+      "const": "work-item"
+    },
+    "status": {
+      "const": "in-progress"
+    },
+    "subtype": {
+      "const": "spike"
+    },
+    "priority": {
+      "const": "high"
+    }
+  }
+}

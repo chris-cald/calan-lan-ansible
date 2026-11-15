@@ -1,4 +1,6 @@
 ---
+$schema: schemas/vgpu-spike-legacy.json
+type: work-item
 id: wi-vgpu-talos-compatibility-spike
 title: Prove Talos vGPU compatibility before platform rollout
 status: in-progress
@@ -878,3 +880,9 @@ AI and video workloads.
 
 - Talos foundation branch and the approved Proxmox/OpenTofu lifecycle model.
 - A separately approved protected test environment and NVIDIA licensing.
+
+## Remaining Plex work graph
+
+The [Plex completion item](wi-plex-completion.md) tracks the remaining gated
+work and the current sanitized checkpoint. This additive link does not rewrite
+any historical outcome above or declare this compatibility spike completed.
