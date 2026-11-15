@@ -8,8 +8,8 @@ assignee: plex-native-ci
 type: work-item
 subtype: task
 lifecycle: active
-status: running
-status_reason: implementation
+status: paused
+status_reason: system
 priority: high
 links:
   reference:
@@ -102,7 +102,14 @@ and source**. The accounting step also failed because no package results existed
 compilation, package execution and image build were skipped. Evidence upload
 succeeded. This run establishes neither native test passes nor an image artifact.
 
-The failure is preserved. Delegate `plex-native-ci` is diagnosing the preflight
-from public runner/check evidence without credential extraction, target access,
-privilege escalation or speculative retries. The item stays running for that
-repair investigation; all publication/deployment acceptance remains blocked.
+The failed attempt is preserved. Delegate `plex-native-ci` completed public-only
+diagnosis without establishing a root cause: annotations expose only exit codes
+1 and 125; job/run log retrieval returns HTTP 403 and artifact download returns
+HTTP 401. Uploaded workflow/driver-check contents exactly match reviewed local
+files, and offline tests remain green. No speculative repair/retry occurred.
+
+The item is paused on authenticated evidence access. The parent needs the failed
+preflight step log and `preflight.log` from artifact `14145516276`, through an
+approved Actions read tool or a sanitized operator-provided copy. Do not share
+credentials or extract existing tokens. No source/test/build acceptance is
+claimed, and all downstream publication/deployment gates remain blocked.
