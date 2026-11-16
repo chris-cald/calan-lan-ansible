@@ -8,8 +8,8 @@ assignee: plex-native-ci
 type: work-item
 subtype: task
 lifecycle: active
-status: paused
-status_reason: system
+status: running
+status_reason: implementation
 priority: high
 links:
   reference:
@@ -128,4 +128,24 @@ text edit was attempted only against a minimal URL-only GitHub entry; it did not
 match, so nothing was changed. The parent did not inspect credential-bearing
 configuration, extract tokens, replace the entire server entry, or restart the
 server. A protected owner-side header merge and session reload (or a suitable
-credential-safe configuration tool) remains necessary before evidence retrieval.
+credential-safe configuration tool) was required before evidence retrieval.
+
+### Header update verified; evidence access restored
+
+On the operator's request to review the updated headers, live tool discovery
+confirmed `actions_get`, `actions_list` and `get_job_logs` are available, while
+`actions_run_trigger` is absent and existing repository tools remain available.
+Authenticated `get_job_logs` retrieval for job `132690101334` succeeded. This
+verifies the effective read-tool configuration without reading configuration or
+credential stores; no additional header edit or sign-in was needed.
+
+The actual preflight log identifies `docker buildx inspect default --format`
+as incompatible with the hosted Buildx CLI: `unknown flag: --format`, followed
+by `Usage: docker buildx inspect [NAME]` and exit 125. The previous evidence-access
+blocker is resolved, but the CI attempt still failed before tests/build.
+
+Delegate `plex-native-ci` is preparing a minimal, test-first read-only driver
+inspection compatibility fix. Default socket/context and exact `docker` driver
+checks, source pin, 45 required regressions and all privilege restrictions remain
+mandatory. The failed attempt is retained; no blind rerun or runner upgrade is
+authorized by this correction.
