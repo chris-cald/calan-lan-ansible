@@ -167,3 +167,8 @@ files were pushed as fork commit
 The push triggered [native run 43934036681](https://github.com/chris-cald/kube-vip/actions/runs/43934036681),
 confirmed in progress. The failed original run remains intact. No image
 publication, target operation or workload deployment occurred.
+
+The retry's job `133533756187` subsequently passed **Verify native disposable
+runner and source** and exact Go installation. Native package compilation is
+in progress; package test results and image acceptance remain pending. The
+previous header-access and Buildx preflight blockers are now resolved.
