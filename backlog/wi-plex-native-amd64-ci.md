@@ -16,6 +16,7 @@ links:
     - '[[wi-plex-completion]]'
   evidence:
     - https://github.com/chris-cald/kube-vip/actions/runs/43674026655
+    - https://github.com/chris-cald/kube-vip/actions/runs/43934036681
 tags:
   - hitl
   - plex
@@ -149,3 +150,20 @@ inspection compatibility fix. Default socket/context and exact `docker` driver
 checks, source pin, 45 required regressions and all privilege restrictions remain
 mandatory. The failed attempt is retained; no blind rerun or runner upgrade is
 authorized by this correction.
+
+### Reviewed compatibility correction and native retry
+
+The compatibility fix was independently cleared as local commit
+`0a4ee220754b774856d736109ce075a3447de199`. The parent reran all eight Python
+harness tests, 54 Ruby assertions, Bash syntax, ShellCheck and diff checks:
+all passed. Nine fake-CLI cases enforce exactly one valid driver field and
+preserve failures for missing/duplicate/other/extra values or a failed command.
+These offline tests do not establish native runtime acceptance.
+
+The parent verified the isolated remote branch had not drifted and PR 1860
+remained at the exact approved source. Only the three reviewed harness/documentation
+files were pushed as fork commit
+[e53829a1dc3629c6321c3029fddaa295d3c5a77a](https://github.com/chris-cald/kube-vip/commit/e53829a1dc3629c6321c3029fddaa295d3c5a77a).
+The push triggered [native run 43934036681](https://github.com/chris-cald/kube-vip/actions/runs/43934036681),
+confirmed in progress. The failed original run remains intact. No image
+publication, target operation or workload deployment occurred.
