@@ -1,0 +1,47 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: plex-proof
+  namespace: plex-proof
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: plex-proof
+  template:
+    metadata:
+      labels:
+        app: plex-proof
+    spec:
+      runtimeClassName: ${PLEX_PROOF_RUNTIME_CLASS}
+      nodeSelector:
+        kubernetes.io/hostname: ${PLEX_PROOF_NODE_NAME}
+      tolerations:
+        - key: ${PLEX_PROOF_TOLERATION_KEY}
+          operator: ${PLEX_PROOF_TOLERATION_OPERATOR}
+          value: ${PLEX_PROOF_TOLERATION_VALUE}
+          effect: ${PLEX_PROOF_TOLERATION_EFFECT}
+      containers:
+        - name: plex
+          image: ${PLEX_PROOF_IMAGE}
+          ports:
+            - containerPort: 32400
+              name: plex
+          resources:
+            requests:
+              nvidia.com/gpu: 1
+            limits:
+              nvidia.com/gpu: 1
+          env:
+            - name: PLEX_CLAIM
+              valueFrom:
+                secretKeyRef:
+                  name: plex-proof-claim
+                  key: claim
+          volumeMounts:
+            - name: config
+              mountPath: /config
+      volumes:
+        - name: config
+          persistentVolumeClaim:
+            claimName: plex-proof-config

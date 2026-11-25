@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: plex-proof
+  namespace: plex-proof
+spec:
+  type: LoadBalancer
+  selector:
+    app: plex-proof
+  ports:
+    - name: plex
+      port: 32400
+      targetPort: plex

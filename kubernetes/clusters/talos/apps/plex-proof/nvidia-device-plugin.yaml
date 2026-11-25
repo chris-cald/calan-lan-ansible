@@ -1,0 +1,33 @@
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: plex-proof-nvidia-device-plugin
+  namespace: plex-proof
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: plex-proof-nvidia-device-plugin
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: plex-proof-nvidia-device-plugin
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: ${PLEX_PROOF_NODE_NAME}
+      tolerations:
+        - key: ${PLEX_PROOF_TOLERATION_KEY}
+          operator: ${PLEX_PROOF_TOLERATION_OPERATOR}
+          value: ${PLEX_PROOF_TOLERATION_VALUE}
+          effect: ${PLEX_PROOF_TOLERATION_EFFECT}
+      containers:
+        - name: nvidia-device-plugin
+          image: ${PLEX_PROOF_NVIDIA_DEVICE_PLUGIN_IMAGE}
+          securityContext:
+            privileged: true
+          volumeMounts:
+            - name: kubelet-device-plugins
+              mountPath: /var/lib/kubelet/device-plugins
+      volumes:
+        - name: kubelet-device-plugins
+          hostPath:
+            path: /var/lib/kubelet/device-plugins
