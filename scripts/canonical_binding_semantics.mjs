@@ -20,14 +20,14 @@ export function normalizeLiteral(literal) {
     if (!startsQuoted || !endsQuoted || first !== last || value.length < 3) {
       throw new TypeError('expected well-formed outer quoting');
     }
-    const unquoted = value.slice(1, -1).trim();
-    if (!unquoted) {
+    const interior = value.slice(1, -1);
+    if (!interior.trim()) {
       throw new TypeError('expected a prevalidated nonempty literal string');
     }
-    if (/{{|}}|\$\{|`/.test(unquoted)) {
+    if (/{{|}}|\$\{|`/.test(interior)) {
       throw new TypeError('expected a prevalidated literal, not an expression');
     }
-    return unquoted;
+    return interior;
   }
 
   if (/{{|}}|\$\{|`/.test(value)) {

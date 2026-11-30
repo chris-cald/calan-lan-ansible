@@ -5,6 +5,7 @@ import { comparePciLiteral, relateMdevFields } from '../scripts/canonical_bindin
 
 test('compares only prevalidated PCI literals without treating equality as provenance', () => {
   assert.equal(comparePciLiteral('"0000:01:00.0"', '0000:01:00.0'), 'equal-unvalidated-literals');
+  assert.equal(comparePciLiteral('"0000:01:00.0 "', '0000:01:00.0'), 'conflict');
   assert.equal(comparePciLiteral("'0000:01:00.0'", '0000:02:00.0'), 'conflict');
   assert.throws(() => comparePciLiteral('', '0000:01:00.0'), /prevalidated nonempty literal/);
   assert.throws(() => comparePciLiteral('"0000:01:00.0', '0000:01:00.0'), /well-formed outer quoting/);
