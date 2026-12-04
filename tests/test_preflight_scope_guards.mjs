@@ -7,10 +7,31 @@ import {
   resolveOriginalVmScope,
 } from '../scripts/preflight_scope_guards.mjs';
 
+const SYNTHETIC_HOST = 'pve.example.invalid';
+const CONFIRMED_VM = '201';
+const DEFAULT_VM = '200';
+const POLICY = `Host ${SYNTHETIC_HOST}\n  IdentityFile ~/.ssh/id_ed25519\n`;
+
+function passingFoundationInputs() {
+  return {
+    scope: resolveOriginalVmScope({
+      operatorConfirmedVmId: CONFIRMED_VM,
+      tfvarsVmId: Number(CONFIRMED_VM),
+      tfvarsAuthority: 'authoritative-original-binding',
+    }),
+    sshPolicy: classifySshClientPolicy({ mode: 0o644, content: POLICY }),
+    referencedIdentityFilePrivate: true,
+    dynamicRoute: false,
+    knownHostBinding: true,
+    coreReferencesPrivate: true,
+    netboxReadBoundary: true,
+  };
+}
+
 test('allows a non-secret 0644 SSH client policy while preserving strict key privacy', () => {
   assert.deepEqual(classifySshClientPolicy({
     mode: 0o644,
-    content: 'Host pve-836-01.invalid\n  IdentityFile ~/.ssh/id_ed25519\n',
+    content: POLICY,
   }), { status: 'nonsecret-policy-acceptable' });
 
   assert.deepEqual(classifySshClientPolicy({
@@ -20,46 +41,42 @@ test('allows a non-secret 0644 SSH client policy while preserving strict key pri
 
   assert.deepEqual(classifySshClientPolicy({
     mode: 0o664,
-    content: 'Host pve-836-01.invalid\n  IdentityFile ~/.ssh/id_ed25519\n',
+    content: POLICY,
   }), { status: 'group-or-world-writable-policy-rejected' });
 });
 
 test('uses explicit operator scope only when metadata marks the conflicting TFVars default as unbound', () => {
   assert.deepEqual(resolveOriginalVmScope({
-    operatorConfirmedVmId: '128',
-    tfvarsVmId: '100',
+    operatorConfirmedVmId: CONFIRMED_VM,
+    tfvarsVmId: DEFAULT_VM,
     tfvarsAuthority: 'unbound-canonical-default',
   }), {
     status: 'operator-confirmed-scope-overrides-unbound-default',
-    selectedVmId: '128',
+    selectedVmId: CONFIRMED_VM,
   });
 
-  assert.deepEqual(resolveOriginalVmScope({
-    operatorConfirmedVmId: '128',
-    tfvarsVmId: '100',
-    tfvarsAuthority: 'authoritative-original-binding',
-  }), { status: 'authoritative-binding-conflict' });
-
-  assert.deepEqual(resolveOriginalVmScope({
-    operatorConfirmedVmId: '128',
-    tfvarsVmId: '100',
-    tfvarsAuthority: 'unknown',
-  }), { status: 'authoritative-binding-conflict' });
+  for (const tfvarsAuthority of ['authoritative-original-binding', 'unknown']) {
+    assert.deepEqual(resolveOriginalVmScope({
+      operatorConfirmedVmId: CONFIRMED_VM,
+      tfvarsVmId: DEFAULT_VM,
+      tfvarsAuthority,
+    }), { status: 'authoritative-binding-conflict' });
+  }
 });
 
 test('canonicalizes supported scalar VM identifiers and rejects non-scalars', () => {
   assert.deepEqual(resolveOriginalVmScope({
-    operatorConfirmedVmId: '128',
-    tfvarsVmId: 128,
+    operatorConfirmedVmId: CONFIRMED_VM,
+    tfvarsVmId: Number(CONFIRMED_VM),
     tfvarsAuthority: 'authoritative-original-binding',
   }), {
     status: 'confirmed-scope-matches-tfvars',
-    selectedVmId: '128',
+    selectedVmId: CONFIRMED_VM,
   });
 
   assert.throws(() => resolveOriginalVmScope({
-    operatorConfirmedVmId: ['128'],
-    tfvarsVmId: '100',
+    operatorConfirmedVmId: [CONFIRMED_VM],
+    tfvarsVmId: DEFAULT_VM,
     tfvarsAuthority: 'unbound-canonical-default',
   }), TypeError);
 });
@@ -71,44 +88,47 @@ test('does not give unknown content a nonsecret SSH-policy exemption', () => {
   }), { status: 'unrecognized-content-no-nonsecret-exemption' });
 });
 
-test('composes only applicable foundation guards before any network attempt', () => {
-  const scope = resolveOriginalVmScope({
-    operatorConfirmedVmId: '128',
-    tfvarsVmId: '100',
-    tfvarsAuthority: 'unbound-canonical-default',
-  });
-  const sshPolicy = classifySshClientPolicy({
+test('accepts ordinary full-line SSH comments in an otherwise supported policy', () => {
+  assert.deepEqual(classifySshClientPolicy({
     mode: 0o644,
-    content: 'Host pve-836-01.invalid\n  IdentityFile ~/.ssh/id_ed25519\n',
+    content: `# ordinary OpenSSH comment\n${POLICY}`,
+  }), { status: 'nonsecret-policy-acceptable' });
+});
+
+test('requires explicit verified booleans and a selected scalar scope before network', () => {
+  const malformedEvidence = [
+    ['coreReferencesPrivate', 'failed'],
+    ['referencedIdentityFilePrivate', { status: 'failed' }],
+    ['knownHostBinding', 'missing'],
+    ['netboxReadBoundary', 'invalid'],
+    ['dynamicRoute', undefined],
+    ['scope', { status: 'confirmed-scope-matches-tfvars' }],
+  ];
+
+  for (const [field, value] of malformedEvidence) {
+    assert.notEqual(evaluateFoundationPreflightGuards({
+      ...passingFoundationInputs(),
+      [field]: value,
+    }).status, 'foundation-ready-before-netbox', `${field} must be explicit valid proof`);
+  }
+});
+
+test('composes only applicable foundation guards before any network attempt', () => {
+  assert.deepEqual(evaluateFoundationPreflightGuards(passingFoundationInputs()), {
+    status: 'foundation-ready-before-netbox',
   });
 
   assert.deepEqual(evaluateFoundationPreflightGuards({
-    scope,
-    sshPolicy,
-    referencedIdentityFilePrivate: true,
-    dynamicRoute: false,
-    knownHostBinding: true,
-    coreReferencesPrivate: true,
-    netboxReadBoundary: true,
-  }), { status: 'foundation-ready-before-netbox' });
-
-  assert.deepEqual(evaluateFoundationPreflightGuards({
+    ...passingFoundationInputs(),
     scope: resolveOriginalVmScope({
-      operatorConfirmedVmId: '128',
-      tfvarsVmId: '100',
+      operatorConfirmedVmId: CONFIRMED_VM,
+      tfvarsVmId: DEFAULT_VM,
       tfvarsAuthority: 'unknown',
     }),
-    sshPolicy,
-    referencedIdentityFilePrivate: true,
-    dynamicRoute: false,
-    knownHostBinding: true,
-    coreReferencesPrivate: true,
-    netboxReadBoundary: true,
   }), { status: 'refused-before-network', blockers: ['original-vm-scope'] });
 
   assert.deepEqual(evaluateFoundationPreflightGuards({
-    scope,
-    sshPolicy,
+    ...passingFoundationInputs(),
     referencedIdentityFilePrivate: false,
     dynamicRoute: true,
     knownHostBinding: false,

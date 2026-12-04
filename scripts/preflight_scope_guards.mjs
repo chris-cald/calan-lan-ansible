@@ -45,6 +45,7 @@ export function classifySshClientPolicy({ mode, content }) {
   }
 
   for (const rawLine of content.split(/\r?\n/)) {
+    if (rawLine.trimStart().startsWith('#')) continue;
     const line = rawLine.replace(/\s+#.*$/, '').trim();
     if (!line) continue;
     const match = /^([A-Za-z][A-Za-z0-9]*)\s+(.+)$/.exec(line);
@@ -91,15 +92,20 @@ export function evaluateFoundationPreflightGuards({
   netboxReadBoundary,
 }) {
   const blockers = [];
-  if (!coreReferencesPrivate) blockers.push('core-private-references');
-  if (!['confirmed-scope-matches-tfvars', 'operator-confirmed-scope-overrides-unbound-default'].includes(scope?.status)) {
-    blockers.push('original-vm-scope');
+  if (coreReferencesPrivate !== true) blockers.push('core-private-references');
+  const scopeStatusAccepted = ['confirmed-scope-matches-tfvars', 'operator-confirmed-scope-overrides-unbound-default'].includes(scope?.status);
+  let selectedVmIsScalar = false;
+  try {
+    selectedVmIsScalar = canonicalVmId(scope?.selectedVmId) === scope?.selectedVmId;
+  } catch {
+    selectedVmIsScalar = false;
   }
+  if (!scopeStatusAccepted || !selectedVmIsScalar) blockers.push('original-vm-scope');
   if (sshPolicy?.status !== 'nonsecret-policy-acceptable') blockers.push('ssh-client-policy');
-  if (dynamicRoute) blockers.push('dynamic-ssh-route');
-  if (!referencedIdentityFilePrivate) blockers.push('referenced-identity-file');
-  if (!knownHostBinding) blockers.push('known-host-binding');
-  if (!netboxReadBoundary) blockers.push('netbox-read-boundary');
+  if (dynamicRoute !== false) blockers.push('dynamic-ssh-route');
+  if (referencedIdentityFilePrivate !== true) blockers.push('referenced-identity-file');
+  if (knownHostBinding !== true) blockers.push('known-host-binding');
+  if (netboxReadBoundary !== true) blockers.push('netbox-read-boundary');
   return blockers.length === 0
     ? { status: 'foundation-ready-before-netbox' }
     : { status: 'refused-before-network', blockers };
