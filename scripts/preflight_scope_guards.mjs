@@ -1,0 +1,106 @@
+const SSH_POLICY_DIRECTIVES = new Set([
+  'host',
+  'hostname',
+  'user',
+  'port',
+  'identityfile',
+  'identityagent',
+  'userknownhostsfile',
+  'identitiesonly',
+  'preferredauthentications',
+  'passwordauthentication',
+  'kbdinteractiveauthentication',
+  'batchmode',
+  'stricthostkeychecking',
+  'updatehostkeys',
+  'forwardagent',
+  'clearallforwardings',
+  'requesttty',
+]);
+
+function canonicalVmId(value) {
+  if (typeof value === 'string' && /^[1-9][0-9]*$/.test(value)) {
+    return value;
+  }
+  if (typeof value === 'number' && Number.isSafeInteger(value) && value > 0) {
+    return String(value);
+  }
+  throw new TypeError('expected a positive scalar VM identifier');
+}
+
+/**
+ * Positively recognizes a limited, non-secret SSH client-policy grammar.
+ * A client policy may name a private key but must not contain key material;
+ * the referenced key still needs its own strict guard.
+ */
+export function classifySshClientPolicy({ mode, content }) {
+  if (!Number.isInteger(mode) || typeof content !== 'string') {
+    throw new TypeError('expected numeric mode and policy text');
+  }
+  if ((mode & 0o022) !== 0) {
+    return { status: 'group-or-world-writable-policy-rejected' };
+  }
+  if (/-----BEGIN(?: [A-Z0-9]+)? PRIVATE KEY-----/i.test(content)) {
+    return { status: 'secret-material-requires-private-mode' };
+  }
+
+  for (const rawLine of content.split(/\r?\n/)) {
+    const line = rawLine.replace(/\s+#.*$/, '').trim();
+    if (!line) continue;
+    const match = /^([A-Za-z][A-Za-z0-9]*)\s+(.+)$/.exec(line);
+    if (!match || !SSH_POLICY_DIRECTIVES.has(match[1].toLowerCase())) {
+      return { status: 'unrecognized-content-no-nonsecret-exemption' };
+    }
+  }
+  return { status: 'nonsecret-policy-acceptable' };
+}
+
+/**
+ * Selects a confirmed original VM only when positive metadata explicitly says
+ * a differing TFVars value is an unbound default. Unknown and authoritative
+ * mismatches remain conflicts. This never edits either source or proves live
+ * target provenance.
+ */
+export function resolveOriginalVmScope({ operatorConfirmedVmId, tfvarsVmId, tfvarsAuthority }) {
+  const confirmedVmId = canonicalVmId(operatorConfirmedVmId);
+  const canonicalTfvarsVmId = canonicalVmId(tfvarsVmId);
+  if (confirmedVmId === canonicalTfvarsVmId) {
+    return { status: 'confirmed-scope-matches-tfvars', selectedVmId: confirmedVmId };
+  }
+  if (tfvarsAuthority === 'unbound-canonical-default') {
+    return {
+      status: 'operator-confirmed-scope-overrides-unbound-default',
+      selectedVmId: confirmedVmId,
+    };
+  }
+  return { status: 'authoritative-binding-conflict' };
+}
+
+/**
+ * The frozen, synthetic foundation-preflight composition. Flux and Plex
+ * storage are deliberately not inputs: they are downstream stage prerequisites
+ * and cannot waive any identity, privacy, NetBox, or route guard here.
+ */
+export function evaluateFoundationPreflightGuards({
+  scope,
+  sshPolicy,
+  referencedIdentityFilePrivate,
+  dynamicRoute,
+  knownHostBinding,
+  coreReferencesPrivate,
+  netboxReadBoundary,
+}) {
+  const blockers = [];
+  if (!coreReferencesPrivate) blockers.push('core-private-references');
+  if (!['confirmed-scope-matches-tfvars', 'operator-confirmed-scope-overrides-unbound-default'].includes(scope?.status)) {
+    blockers.push('original-vm-scope');
+  }
+  if (sshPolicy?.status !== 'nonsecret-policy-acceptable') blockers.push('ssh-client-policy');
+  if (dynamicRoute) blockers.push('dynamic-ssh-route');
+  if (!referencedIdentityFilePrivate) blockers.push('referenced-identity-file');
+  if (!knownHostBinding) blockers.push('known-host-binding');
+  if (!netboxReadBoundary) blockers.push('netbox-read-boundary');
+  return blockers.length === 0
+    ? { status: 'foundation-ready-before-netbox' }
+    : { status: 'refused-before-network', blockers };
+}
