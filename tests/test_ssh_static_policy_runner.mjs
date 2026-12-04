@@ -8,6 +8,7 @@ import test from 'node:test';
 import {
   buildApprovedSafeSudoReadInvocation,
   buildForcedReadOnlySshArgs,
+  buildNativeEffectiveConfigArgs,
 } from '../scripts/ssh_static_policy_runner.mjs';
 
 const host = 'pve.example.invalid';
@@ -30,6 +31,42 @@ test('binds the same verified host to a fixed approved safe-sudo read command', 
     config: '/synthetic/config', knownHosts: '/synthetic/known_hosts', host,
     subcommand: 'not-approved', vmId: '201',
   }), TypeError);
+});
+
+test('proves synthetic effective-config resolution does not require agent or key access', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ssh-effective-config-'));
+  try {
+    const config = join(dir, 'config');
+    const knownHosts = join(dir, 'known_hosts');
+    const absentAgent = join(dir, 'absent-agent.sock');
+    const absentIdentity = join(dir, 'absent-public-selector');
+    writeFileSync(config, [
+      `Host pve*.invalid`,
+      `  HostName ${host}`,
+      `  IdentityAgent ${absentAgent}`,
+      `  IdentityFile ${absentIdentity}`,
+      '',
+    ].join('\n'), { mode: 0o600 });
+    writeFileSync(knownHosts, '', { mode: 0o600 });
+    const args = buildNativeEffectiveConfigArgs({ config, knownHosts, host });
+    const effective = spawnSync('ssh', [...args, host], {
+      encoding: 'utf8',
+      env: { ...process.env, SSH_AUTH_SOCK: absentAgent },
+    });
+    assert.equal(effective.status, 0);
+    const values = new Map((effective.stdout || '').split(/\r?\n/).flatMap(line => {
+      const [key, ...rest] = line.split(' ');
+      return key && rest.length ? [[key, rest.join(' ')]] : [];
+    }));
+    assert.equal(values.get('hostname'), host);
+    assert.equal(values.get('identityagent'), absentAgent);
+    assert.equal(values.get('identityfile'), absentIdentity);
+    assert.equal(values.get('canonicalizehostname'), 'false');
+    assert.equal(values.get('permitlocalcommand'), 'no');
+    assert.equal(values.get('controlmaster'), 'false');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('builds forced no-side-effect SSH args without changing approved host selection', () => {

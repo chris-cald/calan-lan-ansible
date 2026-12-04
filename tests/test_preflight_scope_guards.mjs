@@ -88,11 +88,17 @@ test('canonicalizes supported scalar VM identifiers and rejects non-scalars', ()
   }), TypeError);
 });
 
-test('does not give unknown content a nonsecret SSH-policy exemption', () => {
-  assert.deepEqual(classifySshClientPolicy({
-    mode: 0o644,
-    content: 'PuTTY-User-Key-File-3: ssh-ed25519\nEncryption: none\nPrivate-Lines: 1\nsynthetic-fixture-only\n',
-  }), { status: 'unrecognized-content-no-nonsecret-exemption' });
+test('does not give unknown or command-capable content a nonsecret SSH-policy exemption', () => {
+  for (const content of [
+    'PuTTY-User-Key-File-3: ssh-ed25519\nEncryption: none\nPrivate-Lines: 1\nsynthetic-fixture-only\n',
+    `Host ${SYNTHETIC_HOST}\n  RemoteCommand synthetic-command\n`,
+    `Host ${SYNTHETIC_HOST}\n  PermitLocalCommand yes\n`,
+    `Host ${SYNTHETIC_HOST}\n  ControlMaster auto\n`,
+  ]) {
+    assert.deepEqual(classifySshClientPolicy({ mode: 0o644, content }), {
+      status: 'unrecognized-content-no-nonsecret-exemption',
+    });
+  }
 });
 
 test('classifies ordinary client-side behavior as requiring forced safe overrides', () => {

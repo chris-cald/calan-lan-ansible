@@ -43,6 +43,23 @@ export function buildForcedReadOnlySshArgs({ config, knownHosts, host }) {
  * Binds one validated host to one approved safe-sudo read command. Callers
  * cannot substitute a shell fragment, a different host, or an unlisted action.
  */
+/**
+ * Builds the fixture-or-explicit-exception-only native effective-config argv.
+ * It retains any declared IdentityAgent reference but disables authentication,
+ * execution, multiplexing, canonicalization, forwarding, and local commands.
+ */
+export function buildNativeEffectiveConfigArgs({ config, knownHosts, host }) {
+  return [
+    '-G',
+    ...buildForcedReadOnlySshArgs({ config, knownHosts, host }),
+    '-o', 'PubkeyAuthentication=no',
+    '-o', 'RemoteCommand=none',
+    '-o', 'PermitLocalCommand=no',
+    '-o', 'ControlMaster=no',
+    '-o', 'ControlPersist=no',
+  ];
+}
+
 export function buildApprovedSafeSudoReadInvocation({ config, knownHosts, host, subcommand, vmId }) {
   const hostname = staticHost(host);
   if (!['qm-get-config', 'qm-guest-agent-network'].includes(subcommand)) {
