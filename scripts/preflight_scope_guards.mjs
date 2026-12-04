@@ -38,8 +38,19 @@ const RUNTIME_OVERRIDE_DIRECTIVES = new Set([
 /** Matches one positive, static OpenSSH Host wildcard pattern only. */
 export function matchesStaticHostPattern(pattern, hostname) {
   if (typeof pattern !== 'string' || typeof hostname !== 'string' || !pattern || pattern.startsWith('!')) return false;
-  const expression = pattern.replace(/[|\\{}()[\]^$+?.]/g, '\\$&').replaceAll('*', '.*').replaceAll('?', '.');
+  const expression = [...pattern].map((character) => {
+    if (character === '*') return '.*';
+    if (character === '?') return '.';
+    return /[|\\{}()[\]^$+.]/.test(character) ? `\\${character}` : character;
+  }).join('');
   return new RegExp(`^${expression}$`, 'i').test(hostname);
+}
+
+/** Rejects every multi-pattern or negated Host stanza before identity selection. */
+export function matchesStaticHostStanza(patterns, hostname) {
+  if (typeof patterns !== 'string') return false;
+  const tokens = patterns.trim().split(/\s+/).filter(Boolean);
+  return tokens.length === 1 && matchesStaticHostPattern(tokens[0], hostname);
 }
 
 function canonicalVmId(value) {
@@ -183,7 +194,7 @@ export function evaluateFoundationPreflightGuards({
   if ((!scopeStatusAccepted && !hashBoundOperatorScope) || !selectedVmIsScalar) blockers.push('original-vm-scope');
   const sshPolicyAccepted = ['nonsecret-policy-acceptable', 'nonsecret-policy-requires-runtime-overrides'].includes(sshPolicy?.status);
   if (!sshPolicyAccepted) blockers.push('ssh-client-policy');
-  if (sshPolicy?.status === 'nonsecret-policy-requires-runtime-overrides' && clientSideEffectsDisabled !== true) blockers.push('client-side-overrides');
+  if (sshPolicyAccepted && clientSideEffectsDisabled !== true) blockers.push('client-side-overrides');
   if (dynamicRoute !== false) blockers.push('dynamic-ssh-route');
   if (referencedIdentityFilePrivate !== true) blockers.push('referenced-identity-file');
   if (knownHostBinding !== true) blockers.push('known-host-binding');

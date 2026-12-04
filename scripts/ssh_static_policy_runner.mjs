@@ -21,7 +21,7 @@ function staticHost(value) {
 export function buildForcedReadOnlySshArgs({ config, knownHosts, host }) {
   const configPath = absolutePath(config, 'SSH config');
   const knownHostsPath = absolutePath(knownHosts, 'known-hosts');
-  const hostname = staticHost(host);
+  staticHost(host);
   return [
     '-F', configPath,
     '-o', 'BatchMode=yes',
@@ -36,5 +36,25 @@ export function buildForcedReadOnlySshArgs({ config, knownHosts, host }) {
     '-o', 'PasswordAuthentication=no',
     '-o', 'KbdInteractiveAuthentication=no',
     '-o', 'RequestTTY=no',
+  ];
+}
+
+/**
+ * Binds one validated host to one approved safe-sudo read command. Callers
+ * cannot substitute a shell fragment, a different host, or an unlisted action.
+ */
+export function buildApprovedSafeSudoReadInvocation({ config, knownHosts, host, subcommand, vmId }) {
+  const hostname = staticHost(host);
+  if (!['qm-get-config', 'qm-guest-agent-network'].includes(subcommand)) {
+    throw new TypeError('expected an approved safe-sudo read subcommand');
+  }
+  if (typeof vmId !== 'string' || !/^[1-9][0-9]*$/.test(vmId)) {
+    throw new TypeError('expected a positive VM identifier');
+  }
+  return [
+    'ssh',
+    ...buildForcedReadOnlySshArgs({ config, knownHosts, host: hostname }),
+    hostname,
+    'sudo', '-n', '/usr/local/sbin/safe-sudo', subcommand, vmId,
   ];
 }

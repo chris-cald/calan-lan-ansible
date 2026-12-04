@@ -7,6 +7,7 @@ import {
   createOperatorScopeObservation,
   evaluateFoundationPreflightGuards,
   matchesStaticHostPattern,
+  matchesStaticHostStanza,
   resolveOriginalVmScope,
 } from '../scripts/preflight_scope_guards.mjs';
 
@@ -100,7 +101,30 @@ test('classifies ordinary client-side behavior as requiring forced safe override
     content: `Host ${SYNTHETIC_HOST}\n  AddKeysToAgent yes\n  CanonicalizeHostname yes\n  RemoteForward 12345 localhost:22\n  IdentityFile ~/.ssh/id_ed25519\n`,
   }), { status: 'nonsecret-policy-requires-runtime-overrides' });
   assert.equal(matchesStaticHostPattern('pve*.invalid', SYNTHETIC_HOST), true);
+  assert.equal(matchesStaticHostPattern('node?.example.invalid', 'node1.example.invalid'), true);
+  assert.equal(matchesStaticHostPattern('node?.example.invalid', 'node12.example.invalid'), false);
   assert.equal(matchesStaticHostPattern('!pve-*.invalid', SYNTHETIC_HOST), false);
+  assert.equal(matchesStaticHostStanza('pve*.invalid', SYNTHETIC_HOST), true);
+  assert.equal(matchesStaticHostStanza('pve*.invalid !other.example.invalid', SYNTHETIC_HOST), false);
+});
+
+test('requires safe-runner proof for every accepted SSH policy', () => {
+  const forwardingPolicy = classifySshClientPolicy({
+    mode: 0o644,
+    content: `Host *\n  ForwardAgent yes\n  IdentityFile ~/.ssh/id_ed25519\n`,
+  });
+  for (const clientSideEffectsDisabled of [false, undefined]) {
+    assert.notEqual(evaluateFoundationPreflightGuards({
+      ...passingFoundationInputs(),
+      sshPolicy: forwardingPolicy,
+      clientSideEffectsDisabled,
+    }).status, 'foundation-ready-before-netbox');
+  }
+  assert.equal(evaluateFoundationPreflightGuards({
+    ...passingFoundationInputs(),
+    sshPolicy: forwardingPolicy,
+    clientSideEffectsDisabled: true,
+  }).status, 'foundation-ready-before-netbox');
 });
 
 test('accepts ordinary full-line SSH comments in an otherwise supported policy', () => {

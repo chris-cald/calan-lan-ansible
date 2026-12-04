@@ -5,9 +5,32 @@ import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import test from 'node:test';
 
-import { buildForcedReadOnlySshArgs } from '../scripts/ssh_static_policy_runner.mjs';
+import {
+  buildApprovedSafeSudoReadInvocation,
+  buildForcedReadOnlySshArgs,
+} from '../scripts/ssh_static_policy_runner.mjs';
 
 const host = 'pve.example.invalid';
+
+test('binds the same verified host to a fixed approved safe-sudo read command', () => {
+  const args = buildApprovedSafeSudoReadInvocation({
+    config: '/synthetic/config',
+    knownHosts: '/synthetic/known_hosts',
+    host,
+    subcommand: 'qm-get-config',
+    vmId: '201',
+  });
+  const hostIndex = args.indexOf(host);
+  assert.ok(hostIndex > 0);
+  assert.deepEqual(args.slice(hostIndex), [
+    host,
+    'sudo', '-n', '/usr/local/sbin/safe-sudo', 'qm-get-config', '201',
+  ]);
+  assert.throws(() => buildApprovedSafeSudoReadInvocation({
+    config: '/synthetic/config', knownHosts: '/synthetic/known_hosts', host,
+    subcommand: 'not-approved', vmId: '201',
+  }), TypeError);
+});
 
 test('builds forced no-side-effect SSH args without changing approved host selection', () => {
   const dir = mkdtempSync(join(tmpdir(), 'ssh-static-policy-'));
