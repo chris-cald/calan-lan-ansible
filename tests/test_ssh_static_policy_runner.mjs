@@ -9,6 +9,7 @@ import {
   buildApprovedSafeSudoReadInvocation,
   buildForcedReadOnlySshArgs,
   buildNativeEffectiveConfigArgs,
+  splitSshInvocation,
 } from '../scripts/ssh_static_policy_runner.mjs';
 
 const host = 'pve.example.invalid';
@@ -31,6 +32,17 @@ test('binds the same verified host to a fixed approved safe-sudo read command', 
     config: '/synthetic/config', knownHosts: '/synthetic/known_hosts', host,
     subcommand: 'not-approved', vmId: '201',
   }), TypeError);
+});
+
+test('splits a full approved SSH invocation without passing ssh as the host', () => {
+  const invocation = buildApprovedSafeSudoReadInvocation({
+    config: '/synthetic/config', knownHosts: '/synthetic/known_hosts', host,
+    subcommand: 'qm-get-config', vmId: '201',
+  });
+  const { command, args } = splitSshInvocation(invocation);
+  assert.equal(command, 'ssh');
+  assert.equal(args.includes('ssh'), false);
+  assert.equal(args[args.indexOf(host)], host);
 });
 
 test('proves synthetic effective-config resolution does not require agent or key access', () => {

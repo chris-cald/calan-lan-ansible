@@ -44,6 +44,17 @@ export function buildForcedReadOnlySshArgs({ config, knownHosts, host }) {
  * cannot substitute a shell fragment, a different host, or an unlisted action.
  */
 /**
+ * Splits a complete approved SSH invocation into spawn command and argv.
+ * Callers must not pass the complete invocation as argv to another `ssh`.
+ */
+export function splitSshInvocation(invocation) {
+  if (!Array.isArray(invocation) || invocation[0] !== 'ssh') {
+    throw new TypeError('expected a complete ssh invocation');
+  }
+  return { command: 'ssh', args: invocation.slice(1) };
+}
+
+/**
  * Builds the fixture-or-explicit-exception-only native effective-config argv.
  * It retains any declared IdentityAgent reference but disables authentication,
  * execution, multiplexing, canonicalization, forwarding, and local commands.
