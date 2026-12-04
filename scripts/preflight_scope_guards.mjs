@@ -16,7 +16,31 @@ const SSH_POLICY_DIRECTIVES = new Set([
   'forwardagent',
   'clearallforwardings',
   'requesttty',
+  'addkeystoagent',
+  'canonicaldomains',
+  'canonicalizehostname',
+  'hostkeyalgorithms',
+  'ignoreunknown',
+  'kexalgorithms',
+  'pubkeyacceptedalgorithms',
+  'remoteforward',
+  'usekeychain',
 ]);
+
+const RUNTIME_OVERRIDE_DIRECTIVES = new Set([
+  'addkeystoagent',
+  'canonicaldomains',
+  'canonicalizehostname',
+  'remoteforward',
+  'usekeychain',
+]);
+
+/** Matches one positive, static OpenSSH Host wildcard pattern only. */
+export function matchesStaticHostPattern(pattern, hostname) {
+  if (typeof pattern !== 'string' || typeof hostname !== 'string' || !pattern || pattern.startsWith('!')) return false;
+  const expression = pattern.replace(/[|\\{}()[\]^$+?.]/g, '\\$&').replaceAll('*', '.*').replaceAll('?', '.');
+  return new RegExp(`^${expression}$`, 'i').test(hostname);
+}
 
 function canonicalVmId(value) {
   if (typeof value === 'string' && /^[1-9][0-9]*$/.test(value)) {
@@ -55,16 +79,19 @@ export function classifySshClientPolicy({ mode, content }) {
     return { status: 'secret-material-requires-private-mode' };
   }
 
+  let requiresRuntimeOverrides = false;
   for (const rawLine of content.split(/\r?\n/)) {
     if (rawLine.trimStart().startsWith('#')) continue;
     const line = rawLine.replace(/\s+#.*$/, '').trim();
     if (!line) continue;
     const match = /^([A-Za-z][A-Za-z0-9]*)\s+(.+)$/.exec(line);
-    if (!match || !SSH_POLICY_DIRECTIVES.has(match[1].toLowerCase())) {
+    const directive = match?.[1].toLowerCase();
+    if (!match || !SSH_POLICY_DIRECTIVES.has(directive)) {
       return { status: 'unrecognized-content-no-nonsecret-exemption' };
     }
+    if (RUNTIME_OVERRIDE_DIRECTIVES.has(directive)) requiresRuntimeOverrides = true;
   }
-  return { status: 'nonsecret-policy-acceptable' };
+  return { status: requiresRuntimeOverrides ? 'nonsecret-policy-requires-runtime-overrides' : 'nonsecret-policy-acceptable' };
 }
 
 /**
@@ -133,6 +160,7 @@ export function evaluateFoundationPreflightGuards({
   knownHostBinding,
   coreReferencesPrivate,
   netboxReadBoundary,
+  clientSideEffectsDisabled,
 }) {
   const blockers = [];
   if (coreReferencesPrivate !== true) blockers.push('core-private-references');
@@ -153,7 +181,9 @@ export function evaluateFoundationPreflightGuards({
     selectedVmIsScalar = false;
   }
   if ((!scopeStatusAccepted && !hashBoundOperatorScope) || !selectedVmIsScalar) blockers.push('original-vm-scope');
-  if (sshPolicy?.status !== 'nonsecret-policy-acceptable') blockers.push('ssh-client-policy');
+  const sshPolicyAccepted = ['nonsecret-policy-acceptable', 'nonsecret-policy-requires-runtime-overrides'].includes(sshPolicy?.status);
+  if (!sshPolicyAccepted) blockers.push('ssh-client-policy');
+  if (sshPolicy?.status === 'nonsecret-policy-requires-runtime-overrides' && clientSideEffectsDisabled !== true) blockers.push('client-side-overrides');
   if (dynamicRoute !== false) blockers.push('dynamic-ssh-route');
   if (referencedIdentityFilePrivate !== true) blockers.push('referenced-identity-file');
   if (knownHostBinding !== true) blockers.push('known-host-binding');

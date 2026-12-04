@@ -6,6 +6,7 @@ import {
   classifySshClientPolicy,
   createOperatorScopeObservation,
   evaluateFoundationPreflightGuards,
+  matchesStaticHostPattern,
   resolveOriginalVmScope,
 } from '../scripts/preflight_scope_guards.mjs';
 
@@ -29,6 +30,7 @@ function passingFoundationInputs() {
     knownHostBinding: true,
     coreReferencesPrivate: true,
     netboxReadBoundary: true,
+    clientSideEffectsDisabled: true,
   };
 }
 
@@ -90,6 +92,15 @@ test('does not give unknown content a nonsecret SSH-policy exemption', () => {
     mode: 0o644,
     content: 'PuTTY-User-Key-File-3: ssh-ed25519\nEncryption: none\nPrivate-Lines: 1\nsynthetic-fixture-only\n',
   }), { status: 'unrecognized-content-no-nonsecret-exemption' });
+});
+
+test('classifies ordinary client-side behavior as requiring forced safe overrides', () => {
+  assert.deepEqual(classifySshClientPolicy({
+    mode: 0o644,
+    content: `Host ${SYNTHETIC_HOST}\n  AddKeysToAgent yes\n  CanonicalizeHostname yes\n  RemoteForward 12345 localhost:22\n  IdentityFile ~/.ssh/id_ed25519\n`,
+  }), { status: 'nonsecret-policy-requires-runtime-overrides' });
+  assert.equal(matchesStaticHostPattern('pve*.invalid', SYNTHETIC_HOST), true);
+  assert.equal(matchesStaticHostPattern('!pve-*.invalid', SYNTHETIC_HOST), false);
 });
 
 test('accepts ordinary full-line SSH comments in an otherwise supported policy', () => {
@@ -186,13 +197,27 @@ test('composes only applicable foundation guards before any network attempt', ()
 
   assert.deepEqual(evaluateFoundationPreflightGuards({
     ...passingFoundationInputs(),
+    sshPolicy: classifySshClientPolicy({
+      mode: 0o644,
+      content: `Host ${SYNTHETIC_HOST}\n  RemoteForward 12345 localhost:22\n  IdentityFile ~/.ssh/id_ed25519\n`,
+    }),
     referencedIdentityFilePrivate: false,
     dynamicRoute: true,
     knownHostBinding: false,
     coreReferencesPrivate: false,
     netboxReadBoundary: false,
+    clientSideEffectsDisabled: false,
   }), {
     status: 'refused-before-network',
-    blockers: ['core-private-references', 'dynamic-ssh-route', 'referenced-identity-file', 'known-host-binding', 'netbox-read-boundary'],
+    blockers: ['core-private-references', 'client-side-overrides', 'dynamic-ssh-route', 'referenced-identity-file', 'known-host-binding', 'netbox-read-boundary'],
   });
+
+  assert.notEqual(evaluateFoundationPreflightGuards({
+    ...passingFoundationInputs(),
+    sshPolicy: classifySshClientPolicy({
+      mode: 0o644,
+      content: `Host ${SYNTHETIC_HOST}\n  AddKeysToAgent yes\n  IdentityFile ~/.ssh/id_ed25519\n`,
+    }),
+    clientSideEffectsDisabled: false,
+  }).status, 'foundation-ready-before-netbox');
 });
