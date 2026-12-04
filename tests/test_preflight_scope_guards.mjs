@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
+  classifyNetboxDiscovery,
   classifySshClientPolicy,
+  createOperatorScopeObservation,
   evaluateFoundationPreflightGuards,
   resolveOriginalVmScope,
 } from '../scripts/preflight_scope_guards.mjs';
@@ -11,6 +13,8 @@ const SYNTHETIC_HOST = 'pve.example.invalid';
 const CONFIRMED_VM = '201';
 const DEFAULT_VM = '200';
 const POLICY = `Host ${SYNTHETIC_HOST}\n  IdentityFile ~/.ssh/id_ed25519\n`;
+const SCOPE_CONFIRMATION_SHA256 = 'a'.repeat(64);
+const CONTINUATION_SHA256 = 'b'.repeat(64);
 
 function passingFoundationInputs() {
   return {
@@ -113,10 +117,63 @@ test('requires explicit verified booleans and a selected scalar scope before net
   }
 });
 
+test('adapts only hash-bound direct scope to a prospective observation selector', () => {
+  assert.deepEqual(createOperatorScopeObservation({
+    operatorConfirmedVmId: CONFIRMED_VM,
+    scopeConfirmationSha256: SCOPE_CONFIRMATION_SHA256,
+    continuationAuthoritySha256: CONTINUATION_SHA256,
+  }), {
+    status: 'operator-confirmed-observation-only',
+    selectedVmId: CONFIRMED_VM,
+    scopeConfirmationSha256: SCOPE_CONFIRMATION_SHA256,
+    continuationAuthoritySha256: CONTINUATION_SHA256,
+  });
+
+  assert.throws(() => createOperatorScopeObservation({
+    operatorConfirmedVmId: CONFIRMED_VM,
+    scopeConfirmationSha256: 'not-a-hash',
+    continuationAuthoritySha256: CONTINUATION_SHA256,
+  }), TypeError);
+});
+
+test('uses the complete NetBox result truth table before any fallback', () => {
+  assert.equal(classifyNetboxDiscovery({
+    httpStatus: 200,
+    completeResult: true,
+    exactActiveApprovedMatches: 1,
+  }), 'correlate-confirmed-scope');
+  assert.equal(classifyNetboxDiscovery({
+    httpStatus: 200,
+    completeResult: true,
+    exactActiveApprovedMatches: 0,
+  }), 'original-fallback-eligible');
+  for (const candidate of [
+    { httpStatus: 200, completeResult: true, exactActiveApprovedMatches: 2 },
+    { httpStatus: 200, completeResult: false, exactActiveApprovedMatches: 1 },
+    { httpStatus: 401, completeResult: true, exactActiveApprovedMatches: 0 },
+  ]) {
+    assert.equal(classifyNetboxDiscovery(candidate), 'refuse');
+  }
+});
+
 test('composes only applicable foundation guards before any network attempt', () => {
   assert.deepEqual(evaluateFoundationPreflightGuards(passingFoundationInputs()), {
     status: 'foundation-ready-before-netbox',
   });
+
+  assert.deepEqual(evaluateFoundationPreflightGuards({
+    ...passingFoundationInputs(),
+    scope: createOperatorScopeObservation({
+      operatorConfirmedVmId: CONFIRMED_VM,
+      scopeConfirmationSha256: SCOPE_CONFIRMATION_SHA256,
+      continuationAuthoritySha256: CONTINUATION_SHA256,
+    }),
+  }), { status: 'foundation-ready-before-netbox' });
+
+  assert.notEqual(evaluateFoundationPreflightGuards({
+    ...passingFoundationInputs(),
+    scope: { status: 'operator-confirmed-observation-only', selectedVmId: CONFIRMED_VM },
+  }).status, 'foundation-ready-before-netbox');
 
   assert.deepEqual(evaluateFoundationPreflightGuards({
     ...passingFoundationInputs(),

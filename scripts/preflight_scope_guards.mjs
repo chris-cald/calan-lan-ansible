@@ -28,6 +28,17 @@ function canonicalVmId(value) {
   throw new TypeError('expected a positive scalar VM identifier');
 }
 
+function sha256(value) {
+  if (typeof value !== 'string' || !/^[a-f0-9]{64}$/i.test(value)) {
+    throw new TypeError('expected a SHA-256 hex digest');
+  }
+  return value.toLowerCase();
+}
+
+function canonicalSelectedVmId(value) {
+  return typeof value === 'string' && canonicalVmId(value) === value;
+}
+
 /**
  * Positively recognizes a limited, non-secret SSH client-policy grammar.
  * A client policy may name a private key but must not contain key material;
@@ -78,6 +89,38 @@ export function resolveOriginalVmScope({ operatorConfirmedVmId, tfvarsVmId, tfva
 }
 
 /**
+ * Adapts direct current operator scope to the separate, prospective foundation
+ * observation stage. Both caller-verified authority hashes are retained so
+ * this cannot be confused with a TFVars provenance finding or original action.
+ */
+export function createOperatorScopeObservation({
+  operatorConfirmedVmId,
+  scopeConfirmationSha256,
+  continuationAuthoritySha256,
+}) {
+  return {
+    status: 'operator-confirmed-observation-only',
+    selectedVmId: canonicalVmId(operatorConfirmedVmId),
+    scopeConfirmationSha256: sha256(scopeConfirmationSha256),
+    continuationAuthoritySha256: sha256(continuationAuthoritySha256),
+  };
+}
+
+/**
+ * Classifies a complete NetBox discovery result. Only one exact active,
+ * approved match correlates the scope; only zero allows the documented original
+ * fallback. Every transport, completeness, or ambiguity failure refuses.
+ */
+export function classifyNetboxDiscovery({ httpStatus, completeResult, exactActiveApprovedMatches }) {
+  if (httpStatus !== 200 || completeResult !== true || !Number.isInteger(exactActiveApprovedMatches) || exactActiveApprovedMatches < 0) {
+    return 'refuse';
+  }
+  if (exactActiveApprovedMatches === 1) return 'correlate-confirmed-scope';
+  if (exactActiveApprovedMatches === 0) return 'original-fallback-eligible';
+  return 'refuse';
+}
+
+/**
  * The frozen, synthetic foundation-preflight composition. Flux and Plex
  * storage are deliberately not inputs: they are downstream stage prerequisites
  * and cannot waive any identity, privacy, NetBox, or route guard here.
@@ -94,13 +137,22 @@ export function evaluateFoundationPreflightGuards({
   const blockers = [];
   if (coreReferencesPrivate !== true) blockers.push('core-private-references');
   const scopeStatusAccepted = ['confirmed-scope-matches-tfvars', 'operator-confirmed-scope-overrides-unbound-default'].includes(scope?.status);
+  const operatorObservationScope = scope?.status === 'operator-confirmed-observation-only';
+  let hashBoundOperatorScope = false;
+  try {
+    hashBoundOperatorScope = operatorObservationScope
+      && sha256(scope.scopeConfirmationSha256) === scope.scopeConfirmationSha256
+      && sha256(scope.continuationAuthoritySha256) === scope.continuationAuthoritySha256;
+  } catch {
+    hashBoundOperatorScope = false;
+  }
   let selectedVmIsScalar = false;
   try {
-    selectedVmIsScalar = canonicalVmId(scope?.selectedVmId) === scope?.selectedVmId;
+    selectedVmIsScalar = canonicalSelectedVmId(scope?.selectedVmId);
   } catch {
     selectedVmIsScalar = false;
   }
-  if (!scopeStatusAccepted || !selectedVmIsScalar) blockers.push('original-vm-scope');
+  if ((!scopeStatusAccepted && !hashBoundOperatorScope) || !selectedVmIsScalar) blockers.push('original-vm-scope');
   if (sshPolicy?.status !== 'nonsecret-policy-acceptable') blockers.push('ssh-client-policy');
   if (dynamicRoute !== false) blockers.push('dynamic-ssh-route');
   if (referencedIdentityFilePrivate !== true) blockers.push('referenced-identity-file');
