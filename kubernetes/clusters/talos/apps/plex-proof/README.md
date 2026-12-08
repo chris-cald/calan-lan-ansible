@@ -30,6 +30,15 @@ Required bindings:
 The protected ConfigMap is a parameter transport, not resource ownership,
 identity, image provenance, or target-health proof.
 
+## Runtime and admission constraints
+
+The proof creates only its protected runtime-class name with the verified fixed
+`nvidia` handler. Both workloads use it. Its isolated namespace is labelled for
+privileged Pod Security Admission because the scoped device-plugin DaemonSet is
+privileged; no cluster or machine policy is changed. Plex explicitly requests
+`compute,video,utility` NVIDIA capabilities and does not override device-plugin
+allocation with `NVIDIA_VISIBLE_DEVICES`.
+
 ## Storage and workload constraints
 
 The overlay declares one retained 10Gi local PV/PVC pair with explicit

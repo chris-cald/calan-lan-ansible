@@ -37,7 +37,7 @@ function renderedResource(rendered, kind, name) {
 test('renders an isolated Plex proof namespace', () => {
   const rendered = renderProofOverlay();
 
-  assert.match(rendered, /kind: Namespace\nmetadata:\n  name: plex-proof/);
+  assert.match(rendered, /kind: Namespace\nmetadata:\n  labels:\n    pod-security\.kubernetes\.io\/enforce: privileged\n  name: plex-proof/);
 });
 
 test('renders a retained explicit static Plex proof PV and PVC', () => {
@@ -61,9 +61,15 @@ test('renders node-scoped NVIDIA and Plex proof workloads with protected immutab
   assert.match(rendered, /kind: Deployment\nmetadata:\n  name: plex-proof\n  namespace: plex-proof/);
   assert.match(rendered, /runtimeClassName: \${PLEX_PROOF_RUNTIME_CLASS}/);
   assert.match(rendered, /image: \${PLEX_PROOF_IMAGE}/);
+  assert.match(rendered, /name: NVIDIA_DRIVER_CAPABILITIES\n          value: compute,video,utility/);
   assert.match(rendered, /nvidia\.com\/gpu: 1/);
   assert.match(rendered, /claimName: plex-proof-config/);
   assert.doesNotMatch(rendered, /optional: true/);
+});
+
+test('renders the fixed NVIDIA runtime class', () => {
+  const runtimeClass = renderedResource(renderProofOverlay(), 'RuntimeClass', '${PLEX_PROOF_RUNTIME_CLASS}');
+  assert.match(runtimeClass, /handler: nvidia/);
 });
 
 test('renders a generic proof Service without a MetalLB-specific shortcut', () => {
