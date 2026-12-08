@@ -227,3 +227,15 @@ pass with CI truthfully running and downstream items gated. Negative fixtures
 confirmed publication/rollout still reject unsatisfied prerequisites. DV source
 and global configuration were not changed; its parser defect remains upstream
 work rather than a hidden local tool patch.
+
+## Additive private proof checkpoint
+
+A protected rollout amendment prepares an isolated private-proof path only. The
+offline Flux RBAC and controller image pin packet, plus native protected-binding
+validation, are review inputs and are not a live installation or hardware
+acceptance. The supplied pull-only registry reader was delivered without reboot
+and matched its declared selector, but this does not establish its principal or
+scope. The exact private application pull remains authorization-denied; pending
+owner package-access confirmation, no retry, reconciliation, DHCP, Flux, Plex,
+or acceptance action is authorized. This does not revise historical anonymous
+or public decision records above.

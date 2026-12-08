@@ -82,3 +82,14 @@ independently confirmed 117 passing tests, the exact source pin and patch hashes
 See the [draft handoff](../tests/fixtures/plex-acceptance/README.md) and
 [offline test suite](../tests/test_plex_prospective_acceptance.mjs). The active
 process was not changed and no prospective receipt was issued.
+
+## Additive private-pull boundary
+
+For the prospective isolated proof, retain private registry visibility and use
+only a later authenticated original-target exact-image pull as registry
+acceptance evidence. A delivered pull-only reader with a matching declared
+selector is not evidence of its principal or package scope. The observed
+registry authorization denial leaves this gate pending owner package-access
+confirmation; offline RBAC, image pins, and binding validation do not satisfy
+any live DHCP, Flux, Plex, GPU, or final-contract criterion. This additive note
+preserves all historical approval and checklist statements unchanged.

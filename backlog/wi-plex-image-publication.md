@@ -113,3 +113,15 @@ unexecuted by this documentation session. No completion evidence is asserted.
 Keep protected runtime evidence
 outside the checkout; record only sanitized results and public source/CI links.
 Document skips explicitly and preserve partial/failed attempts.
+
+## Additive private-registry amendment
+
+A later protected rollout amendment supersedes the prospective public-visibility
+path for the isolated proof artifact: visibility remains private and acceptance
+requires an authenticated, exact-image pull on the original target. This note
+adds no publication or pull authority and does not alter the historical
+anonymous/public denial, approval, or checklist above. The supplied pull-only
+reader was delivered without reboot and its declared selector matched metadata;
+that is not proof of the credential principal, scope, or package access. The
+actual application pull was denied at registry authorization, so live acceptance
+remains pending owner confirmation of package-read access.
