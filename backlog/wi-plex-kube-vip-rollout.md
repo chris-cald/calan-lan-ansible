@@ -35,7 +35,10 @@ that change through existing guarded boundaries and verifies the actual runtime.
 
 Fresh explicit approval of the rendered diff, digest, original target, blast
 radius, private snapshots and rollback limits is required before live apply or
-any DHCP request. Existing prospective DHCP scope is not blanket execution
+any DHCP request. The recorded `keep-private` decision authorizes authenticated
+original-target pull acceptance for the exact digest through the already-declared
+dedicated installer pull-only reader; it does not change package visibility,
+borrow publisher/source/Flux credentials, or authorize rollout. Existing prospective DHCP scope is not blanket execution
 permission. No agent applies, no auto cascade; stop if the preflight is stale.
 
 All work inherits the [parent safety and evidence contract](wi-plex-completion.md).
@@ -73,6 +76,12 @@ not a full provisioning-runbook replay.
 - `part_of`: wi-plex-completion
 
 ## Evidence
+
+The prior anonymous GHCR denial is preserved as historical evidence only. It is
+not a package-absence conclusion and is not retried under this work item. The
+later `keep-private` amendment selects authenticated target pull acceptance for
+this exact image, subject to a separate default-disabled native pull and its
+private receipt; it is neither public visibility evidence nor a workload proof.
 
 No completion evidence is asserted by this item. Keep protected runtime evidence
 outside the checkout; record only sanitized results and public source/CI links.
