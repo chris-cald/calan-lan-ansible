@@ -57,6 +57,7 @@ test('renders node-scoped NVIDIA and Plex proof workloads with protected immutab
 
   assert.match(rendered, /kind: DaemonSet\nmetadata:\n  name: plex-proof-nvidia-device-plugin\n  namespace: plex-proof/);
   assert.match(rendered, /image: \${PLEX_PROOF_NVIDIA_DEVICE_PLUGIN_IMAGE}/);
+  assert.match(renderedResource(rendered, 'DaemonSet', 'plex-proof-nvidia-device-plugin'), /runtimeClassName: \${PLEX_PROOF_RUNTIME_CLASS}/);
   assert.match(rendered, /kind: Deployment\nmetadata:\n  name: plex-proof\n  namespace: plex-proof/);
   assert.match(rendered, /runtimeClassName: \${PLEX_PROOF_RUNTIME_CLASS}/);
   assert.match(rendered, /image: \${PLEX_PROOF_IMAGE}/);

@@ -23,8 +23,9 @@ Required bindings:
   for both workloads; the four `PLEX_PROOF_TOLERATION_*` values provide the
   approved original-node scheduling scope;
 - `PLEX_PROOF_RUNTIME_CLASS`, `PLEX_PROOF_IMAGE`, and
-  `PLEX_PROOF_NVIDIA_DEVICE_PLUGIN_IMAGE`. The two image values must be exact
-  immutable `@sha256:` references validated before use.
+  `PLEX_PROOF_NVIDIA_DEVICE_PLUGIN_IMAGE`. The runtime class is shared by both
+  Plex and the NVIDIA device-plugin DaemonSet; the two image values must be
+  exact immutable `@sha256:` references validated before use.
 
 The protected ConfigMap is a parameter transport, not resource ownership,
 identity, image provenance, or target-health proof.

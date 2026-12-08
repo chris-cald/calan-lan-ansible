@@ -12,6 +12,7 @@ spec:
       labels:
         app.kubernetes.io/name: plex-proof-nvidia-device-plugin
     spec:
+      runtimeClassName: ${PLEX_PROOF_RUNTIME_CLASS}
       nodeSelector:
         kubernetes.io/hostname: ${PLEX_PROOF_NODE_NAME}
       tolerations:
