@@ -16,9 +16,9 @@ tags:
   - vgpu
 links:
   depends_on:
-    - '[[wi-plex-kube-vip-rollout]]'
     - '[[wi-plex-original-target-revalidation]]'
   reference:
+    - '[[wi-plex-kube-vip-rollout]]'
     - '[[wi-plex-completion]]'
 ---
 
@@ -40,6 +40,16 @@ live gate. No destructive PV/PVC deletion, formatting or data migration.
 
 All work inherits the [parent safety and evidence contract](wi-plex-completion.md).
 Delegation describes responsibility, not completed execution or mutation authority.
+
+## Staged-execution boundary
+
+The proven initial DHCP datapath and owned-node regression permit this item's
+scoped Flux/NVIDIA/Plex **staging** after its own exact GitOps approval gate.
+They do not complete `wi-plex-kube-vip-rollout`: real renewal/rebinding,
+expiry/reacquisition, collision, and restart proof remain unwaived final
+acceptance requirements. This staging boundary never turns device-plugin
+readiness, Flux reconciliation, or Plex readiness into durable DHCP or final
+Plex acceptance.
 
 Current source gaps: generic Plex depends on `metallb-config` and nonexistent
 `local-path`; the approved retained static 10Gi PV/PVC overlay is absent, as are
