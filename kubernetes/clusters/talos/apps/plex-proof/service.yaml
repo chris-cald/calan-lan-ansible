@@ -3,8 +3,12 @@ kind: Service
 metadata:
   name: plex-proof
   namespace: plex-proof
+  annotations:
+    kube-vip.io/loadbalancerIPs: 0.0.0.0
+    kube-vip.io/macvlanName: plex-proof-dhcp
 spec:
   type: LoadBalancer
+  loadBalancerClass: plex-proof-dhcp
   selector:
     app: plex-proof
   ports:

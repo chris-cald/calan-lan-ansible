@@ -46,8 +46,12 @@ The overlay declares one retained 10Gi local PV/PVC pair with explicit
 it must not format, delete, reuse, or provision storage. The device plugin and
 Plex are identically node-scoped. Plex requests and limits one GPU and requires a
 non-optional private claim Secret at live time. The generic LoadBalancer Service
-contains no MetalLB-specific behavior; kube-vip/DHCP remains a separate guarded
-rollout and requires its complete lease lifecycle evidence.
+contains no MetalLB-specific behavior; its desired state selects the
+`plex-proof-dhcp` class and declares the DHCP sentinel plus owned macvlan name.
+Kube-vip owns runtime `hwaddr`, `requestedIP`, `vipHost`, and status fields; Flux
+must not manage them so the same Service UID is adopted rather than recreated.
+kube-vip/DHCP remains a separate guarded rollout and requires its complete lease
+lifecycle evidence.
 
 ## Offline validation
 

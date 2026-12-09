@@ -75,12 +75,21 @@ test('renders the fixed NVIDIA runtime class', () => {
 test('renders a generic proof Service without a MetalLB-specific shortcut', () => {
   const rendered = renderProofOverlay();
 
-  assert.match(rendered, /kind: Service\nmetadata:\n  name: plex-proof\n  namespace: plex-proof/);
-  assert.match(rendered, /type: LoadBalancer/);
-  assert.match(rendered, /port: 32400/);
-  assert.match(rendered, /targetPort: plex/);
-  assert.match(rendered, /app: plex-proof/);
-  assert.doesNotMatch(rendered, /metallb\.io/);
+  const service = renderedResource(rendered, 'Service', 'plex-proof');
+  assert.match(service, /type: LoadBalancer/);
+  assert.match(service, /port: 32400/);
+  assert.match(service, /targetPort: plex/);
+  assert.match(service, /app: plex-proof/);
+  assert.doesNotMatch(service, /metallb\.io/);
+});
+
+test('renders DHCP intent without Flux owning runtime lease fields', () => {
+  const service = renderedResource(renderProofOverlay(), 'Service', 'plex-proof');
+  assert.match(service, /kube-vip\.io\/loadbalancerIPs: 0\.0\.0\.0/);
+  assert.match(service, /kube-vip\.io\/macvlanName: plex-proof-dhcp/);
+  assert.match(service, /loadBalancerClass: plex-proof-dhcp/);
+  assert.doesNotMatch(service, /kube-vip\.io\/(hwaddr|requestedIP|vipHost)/);
+  assert.doesNotMatch(service, /loadBalancerIP:/);
 });
 
 test('pre-binds storage and both workloads to the one protected proof node', () => {
