@@ -27,6 +27,13 @@ def test_netbox_is_the_only_pool_source() -> None:
     assert "sensitive   = true" in variables
 
 
+def test_default_cluster_composition_defers_vgpu_proof() -> None:
+    cluster = read("kubernetes/clusters/talos/kustomization.yaml")
+    assert "- infrastructure.yaml" in cluster
+    assert "- apps.yaml" in cluster
+    assert "plex-proof.yaml" not in cluster
+
+
 def test_metallb_uses_flux_substitution_and_l2() -> None:
     pool = read("kubernetes/clusters/talos/infrastructure/metallb/config/address-pool.yaml")
     advertisement = read("kubernetes/clusters/talos/infrastructure/metallb/config/l2-advertisement.yaml")
@@ -60,6 +67,7 @@ def test_topology_and_state_are_not_committed() -> None:
 if __name__ == "__main__":
     test_proxmox_lifecycle_dependencies_are_pinned()
     test_netbox_is_the_only_pool_source()
+    test_default_cluster_composition_defers_vgpu_proof()
     test_metallb_uses_flux_substitution_and_l2()
     test_flux_substitution_apply_is_default_disabled()
     test_topology_and_state_are_not_committed()
