@@ -43,3 +43,16 @@ variable "kubeconfig_path" {
   type        = string
   sensitive   = true
 }
+
+variable "apply" {
+  description = "Allow this root to create the Flux MetalLB substitution ConfigMap."
+  type        = bool
+  default     = false
+}
+
+variable "confirmation" {
+  description = "Typed confirmation required when apply is true."
+  type        = string
+  default     = ""
+  sensitive   = true
+}

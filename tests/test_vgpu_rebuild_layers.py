@@ -73,23 +73,25 @@ def test_runbook_orders_guest_checks_before_mdev_attachment_and_records_gates() 
     assert "flux wait --for=condition=ready gitrepositories" in runbook
 
 
-def test_flux_metallb_and_plex_have_explicit_single_node_gates() -> None:
+def test_flux_metallb_and_vgpu_proof_have_explicit_single_node_gates() -> None:
     metallb = read("kubernetes/clusters/talos/infrastructure/metallb/release/helmrelease.yaml")
     for component in ("controller", "speaker", "frr"):
         assert component in metallb
         assert "operator: Exists" in metallb
     infrastructure = read("kubernetes/clusters/talos/infrastructure.yaml")
     assert "wait: true" in infrastructure
-    plex = "\n".join(
+    baseline_service = read("kubernetes/clusters/talos/apps/plex/service.yaml")
+    proof = "\n".join(
         read(path)
         for path in (
-            "kubernetes/clusters/talos/apps/plex/pvc.yaml",
-            "kubernetes/clusters/talos/apps/plex/deployment.yaml",
-            "kubernetes/clusters/talos/apps/plex/service.yaml",
+            "kubernetes/clusters/talos/apps/plex-proof/deployment.yaml",
+            "kubernetes/clusters/talos/apps/plex-proof/pvc.yaml",
+            "kubernetes/clusters/talos/apps/plex-proof/service.yaml",
         )
     )
-    for required in ("nvidia.com/gpu", "local-path", "type: LoadBalancer"):
-        assert required in plex
+    assert "type: LoadBalancer" in baseline_service
+    for required in ("nvidia.com/gpu", "volumeName: plex-proof-config", "type: LoadBalancer"):
+        assert required in proof
 
 
 if __name__ == "__main__":
@@ -98,5 +100,5 @@ if __name__ == "__main__":
     test_mdev_is_reconciled_before_the_detached_first_vm_lifecycle()
     test_template_build_extensions_and_claims_are_explicitly_guarded()
     test_runbook_orders_guest_checks_before_mdev_attachment_and_records_gates()
-    test_flux_metallb_and_plex_have_explicit_single_node_gates()
+    test_flux_metallb_and_vgpu_proof_have_explicit_single_node_gates()
     print("vGPU rebuild layer contract checks passed")

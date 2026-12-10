@@ -41,6 +41,16 @@ def test_metallb_uses_flux_substitution_and_l2() -> None:
     assert "metallb-address-pool" in config
 
 
+def test_flux_substitution_apply_is_default_disabled() -> None:
+    netbox = read("tofu/talos/netbox.tf")
+    variables = read("tofu/talos/variables.tf")
+    assert 'variable "apply"' in variables
+    assert "default     = false" in variables
+    assert 'variable "confirmation"' in variables
+    assert "count = var.apply ? 1 : 0" not in netbox
+    assert "var.apply && var.confirmation == \"apply-talos-flux-substitutions\"" in netbox
+
+
 def test_topology_and_state_are_not_committed() -> None:
     tracked = "\n".join(path.relative_to(ROOT).as_posix() for path in ROOT.rglob("*") if path.is_file())
     assert "terraform.tfstate" not in tracked
@@ -51,5 +61,6 @@ if __name__ == "__main__":
     test_proxmox_lifecycle_dependencies_are_pinned()
     test_netbox_is_the_only_pool_source()
     test_metallb_uses_flux_substitution_and_l2()
+    test_flux_substitution_apply_is_default_disabled()
     test_topology_and_state_are_not_committed()
     print("Talos foundation contract checks passed")

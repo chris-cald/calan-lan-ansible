@@ -1,3 +1,4 @@
+# ponytail: no longer reconciled by the vanilla baseline; retain source until an approved storage migration disposes of existing config data.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:

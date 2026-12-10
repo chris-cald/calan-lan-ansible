@@ -13,6 +13,13 @@ data "netbox_prefix" "metallb" {
 }
 
 resource "kubernetes_config_map_v1" "flux_substitutions" {
+  lifecycle {
+    precondition {
+      condition     = var.apply && var.confirmation == "apply-talos-flux-substitutions"
+      error_message = "Set apply=true and confirmation=apply-talos-flux-substitutions."
+    }
+  }
+
   metadata {
     name      = "metallb-address-pool"
     namespace = "flux-system"

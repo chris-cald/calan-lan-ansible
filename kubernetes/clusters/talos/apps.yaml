@@ -8,7 +8,8 @@ spec:
     - name: metallb-config
   interval: 10m
   path: ./kubernetes/clusters/talos/apps/plex
-  prune: true
+  # ponytail: retain the former PVC until its data lifecycle is explicitly approved; re-enable after that cleanup.
+  prune: false
   sourceRef:
     kind: GitRepository
     name: flux-system

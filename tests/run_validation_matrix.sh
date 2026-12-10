@@ -20,6 +20,7 @@ python3 tests/test_vgpu_e2e_stack.py
 python3 tests/test_vgpu_e2e_runbook.py
 python3 tests/test_vgpu_talos_lifecycle.py
 python3 tests/test_talos_foundation.py
+python3 tests/test_plex_vanilla.py
 python3 tests/test_talos_iso_resolver.py
 python3 tests/test_vgpu_rebuild_layers.py
 python3 tests/test_talos_vgpu_builder_and_flux.py

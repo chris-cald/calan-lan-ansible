@@ -19,6 +19,12 @@ improving this single-node cluster.
 - Service exposure: MetalLB Layer 2 on a NetBox-reserved LAN prefix.
 - Delivery: Flux reconciles `kubernetes/clusters/talos/` from this repository.
 - Node diagnostics: Talos API and `talosctl`, not SSH or package management.
+- First workload: the baseline Plex manifest is CPU/memory bounded and uses
+  ephemeral config storage so it can prove scheduling without assuming a
+  cluster storage class. Persistent libraries require a separately approved,
+  caller-supplied storage binding. The former `plex-config` PVC is excluded
+  with Flux pruning disabled so an existing claim is not deleted implicitly;
+  clean it up and re-enable pruning only through that storage approval.
 
 `tofu/talos/netbox.tf` reads the prefix selected by
 `metallb_netbox_tag` and writes it to the `flux-system/metallb-address-pool`
@@ -39,9 +45,11 @@ CIDR and credentials never enter Git.
    time.
 4. Apply `tofu/talos/` with caller-supplied protected variables. It creates
    only the Flux substitution ConfigMap.
-5. Verify `metallb-release` and `metallb-config` report Ready, then create a
-   disposable `LoadBalancer` Service and confirm its allocated address is in
-   the NetBox-reserved prefix.
+5. Verify `metallb-release` and `metallb-config` report Ready, then reconcile
+   the baseline Plex app and confirm its `LoadBalancer` address is in the
+   NetBox-reserved prefix and `/web/` responds. This proves a vanilla Plex
+   path only; vGPU, device plugins, and hardware transcoding remain a later
+   optional phase.
 
 No Talos, Flux, NetBox, Proxmox, or Kubernetes command may be applied as part
 of repository validation. The legacy MicroK8s root playbook remains untouched

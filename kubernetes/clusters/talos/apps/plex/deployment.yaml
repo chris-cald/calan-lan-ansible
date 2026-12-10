@@ -15,8 +15,14 @@ spec:
         - name: plex
           image: plexinc/pms-docker:1.41.2.9200-c6bbc1b53
           resources:
+            requests:
+              cpu: 250m
+              ephemeral-storage: 1Gi
+              memory: 512Mi
             limits:
-              nvidia.com/gpu: 1
+              cpu: 2
+              ephemeral-storage: 4Gi
+              memory: 4Gi
           env:
             - name: PLEX_CLAIM
               valueFrom:
@@ -29,5 +35,6 @@ spec:
               mountPath: /config
       volumes:
         - name: config
-          persistentVolumeClaim:
-            claimName: plex-config
+          # ponytail: ephemeral config proves the baseline; add a caller-approved storage binding before retaining libraries.
+          emptyDir:
+            sizeLimit: 4Gi

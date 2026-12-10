@@ -10,7 +10,21 @@ token must use the least privileges required by the VM module. TLS verification
 is required unless the caller explicitly sets `proxmox_insecure`. Do not commit
 a `.tfvars` file, kubeconfig, address, or credential.
 
-Run `tofu init -lockfile=readonly`, `tofu validate`, and `tofu plan` only
-after the Talos cluster and Flux namespace exist. Applying changes
-NetBox is intentionally impossible from this root; the sole managed object is
-the in-cluster substitution ConfigMap.
+After the Talos cluster and Flux namespace exist, use only protected caller
+inputs:
+
+```bash
+tofu init -lockfile=readonly
+tofu validate
+tofu plan -var-file=/protected/talos-flux.tfvars \
+  -var='apply=true' \
+  -var='confirmation=apply-talos-flux-substitutions'
+tofu apply -var-file=/protected/talos-flux.tfvars \
+  -var='apply=true' \
+  -var='confirmation=apply-talos-flux-substitutions'
+```
+
+`apply` defaults to false. Both it and the typed confirmation are required at
+plan and apply time for the sole managed object, the in-cluster substitution
+ConfigMap. Applying changes to NetBox is intentionally impossible from this
+root.
