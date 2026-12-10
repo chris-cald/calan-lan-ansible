@@ -119,7 +119,7 @@ def test_serial_boot_capture_survives_closed_stdin() -> None:
         producer = threading.Thread(target=boot, daemon=True)
         producer.start()
         qm = root / "qm"
-        qm.write_text('#!/bin/sh\n[ "$1" != start ] || echo "QM start status"\nexit 0\n')
+        qm.write_text('#!/bin/sh\necho "QM $1 status"\nexit 0\n')
         qm.chmod(0o700)
         dispatcher = read("roles/safe_sudo/files/safe-sudo")
         # Relocate fixed host executable/socket paths only in the offline copy.
@@ -131,6 +131,7 @@ def test_serial_boot_capture_survives_closed_stdin() -> None:
         producer.join(timeout=5)
         assert result.returncode == 0, result.stderr
         assert result.stdout == "boot-start\nboot-ready\n", repr(result.stdout)
+        assert result.stderr == "QM stop status\nQM wait status\nQM set status\nQM start status\n", repr(result.stderr)
 
 
 def test_deployment_playbook_requires_a_typed_confirmation() -> None:
