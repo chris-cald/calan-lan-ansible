@@ -242,20 +242,30 @@ def apply_config_after_serial_preflight(
     run(["talosctl", "apply-config", "--insecure", "--nodes", address, "--file", str(machine_config)], apply)
 
 
-def verify_talos_address(address: str, handoff_address: str, ssh_target: str, vm_id: str, apply: bool) -> str:
+def verify_talos_address(
+    address: str, handoff_address: str, ssh_target: str, vm_id: str, apply: bool, serial_evidence: Path | None = None
+) -> str:
     """Fail closed if post-config QEMU guest-agent discovery changed the endpoint."""
-    for _ in range(12):
-        try:
-            current = talos_address(handoff_address, ssh_target, vm_id, apply)
-        except (subprocess.CalledProcessError, ValueError):
-            if not apply:
-                raise
-            time.sleep(5)
-            continue
-        if current != address:
-            raise RuntimeError("QEMU guest agent address changed after apply-config")
-        return current
-    raise RuntimeError("QEMU guest agent did not return after serial capture")
+    try:
+        for _ in range(12):
+            try:
+                current = talos_address(handoff_address, ssh_target, vm_id, apply)
+            except (subprocess.CalledProcessError, ValueError):
+                if not apply:
+                    raise
+                time.sleep(5)
+                continue
+            if current != address:
+                raise RuntimeError("QEMU guest agent address changed after apply-config")
+            return current
+        raise RuntimeError("QEMU guest agent did not return after serial capture")
+    except RuntimeError as error:
+        if serial_evidence is not None:
+            try:
+                capture_serial_boot(ssh_target, vm_id, serial_evidence, apply)
+            except Exception:
+                error.add_note("serial capture failed")
+        raise
 
 
 def tofu_handoff(tofu_directory: Path, state: Path) -> dict[str, Any]:
@@ -450,7 +460,14 @@ def main() -> int:
         args.apply,
     )
     if args.apply:
-        address = verify_talos_address(address, handoff["dhcp_address"], args.proxmox_ssh_target, str(handoff["vm_id"]), True)
+        address = verify_talos_address(
+            address,
+            handoff["dhcp_address"],
+            args.proxmox_ssh_target,
+            str(handoff["vm_id"]),
+            True,
+            talos_directory / "failed-installed-boot-serial.txt",
+        )
         wait_for_installed_api_with_serial(
             address,
             args.proxmox_ssh_target,

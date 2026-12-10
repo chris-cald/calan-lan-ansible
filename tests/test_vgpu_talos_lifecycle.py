@@ -77,6 +77,21 @@ class VgpuTalosLifecycleTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "changed"):
                 module.verify_talos_address("192.0.2.44", "192.0.2.43", "pve.example", "100", True)
 
+    def test_failed_post_config_qemu_guest_agent_capture_serial_before_raising(self) -> None:
+        module = lifecycle_module()
+        evidence = Path("/protected/failed-installed-boot-serial.txt")
+        with mock.patch.object(module, "talos_address", side_effect=subprocess.CalledProcessError(255, ["ssh"])), mock.patch.object(module.time, "sleep"), mock.patch.object(module, "capture_serial_boot") as capture:
+            with self.assertRaisesRegex(RuntimeError, "did not return"):
+                module.verify_talos_address("192.0.2.44", "192.0.2.43", "pve.example", "100", True, evidence)
+        capture.assert_called_once_with("pve.example", "100", evidence, True)
+
+    def test_failed_post_config_serial_capture_does_not_hide_guest_agent_failure(self) -> None:
+        module = lifecycle_module()
+        with mock.patch.object(module, "talos_address", side_effect=subprocess.CalledProcessError(255, ["ssh"])), mock.patch.object(module.time, "sleep"), mock.patch.object(module, "capture_serial_boot", side_effect=RuntimeError("capture unavailable")):
+            with self.assertRaisesRegex(RuntimeError, "did not return") as failure:
+                module.verify_talos_address("192.0.2.44", "192.0.2.43", "pve.example", "100", True, Path("/protected/serial.txt"))
+        self.assertEqual(failure.exception.__notes__, ["serial capture failed"])
+
     def test_generated_config_names_the_scsi_install_disk(self) -> None:
         module = lifecycle_module()
         self.assertEqual(module.install_disk_args(), ["--install-disk", "/dev/sda"])
