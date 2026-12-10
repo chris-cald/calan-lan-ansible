@@ -21,14 +21,15 @@
 1. OpenTofu provisions the dedicated OpenBao/Vault VM.
 2. Guarded Ansible configures OpenBao/Vault from the protected controller.
 3. OpenBao/Vault supplies scoped credentials to the protected controller.
-4. OpenTofu provisions Talos VM lifecycle resources and renders NetBox-derived
-   MetalLB data.
+4. `tofu/talos-bootstrap/` provisions the vanilla Talos VM and cluster; after
+   Flux exists, `tofu/talos/` renders NetBox-derived MetalLB data.
 5. Proxmox inventory may sync into NetBox after Proxmox is reachable. Guarded
    workflows may read that inventory first, but retain a caller-owned protected
    inventory fallback so a NetBox outage cannot gate recovery.
-6. Talos boots immutable nodes; Flux reconciles cluster workloads.
-7. The vGPU compatibility spike must pass before GPU-sharing services enter
-   the Talos rollout.
+6. Talos boots immutable nodes; Flux reconciles MetalLB and the vanilla Plex
+   baseline.
+7. The vGPU compatibility spike is a later optional phase and must pass before
+   GPU-sharing services enter the Talos rollout.
 
 ## Non-negotiable constraints
 

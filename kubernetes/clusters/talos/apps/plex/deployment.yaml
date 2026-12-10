@@ -13,7 +13,7 @@ spec:
     spec:
       containers:
         - name: plex
-          image: plexinc/pms-docker:1.41.2.9200-c6bbc1b53
+          image: plexinc/pms-docker@sha256:97449a56880ce05fac6171094beab990e9f543d134b8b9787badac069998b961
           resources:
             requests:
               cpu: 250m

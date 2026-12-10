@@ -9,11 +9,51 @@ def read(path: str) -> str:
     return (ROOT / path).read_text()
 
 
-def test_proxmox_lifecycle_dependencies_are_pinned() -> None:
+def test_flux_substitution_root_has_no_vm_lifecycle_provider() -> None:
     versions = read("tofu/talos/versions.tf")
+    assert 'source  = "hashicorp/kubernetes"' in versions
+    assert 'source  = "e-breuninger/netbox"' in versions
+    assert "bpg/proxmox" not in versions
+    assert "siderolabs/talos" not in versions
+    assert not (ROOT / "tofu/talos/proxmox.tf").exists()
+
+
+def test_vanilla_talos_bootstrap_root_is_guarded_and_gpu_free() -> None:
+    versions = read("tofu/talos-bootstrap/versions.tf")
+    variables = read("tofu/talos-bootstrap/variables.tf")
+    main = read("tofu/talos-bootstrap/main.tf")
+    outputs = read("tofu/talos-bootstrap/outputs.tf")
     assert 'source  = "bpg/proxmox"' in versions
     assert 'source  = "siderolabs/talos"' in versions
     assert 'version = "0.114.0"' in versions
+    assert 'version = "0.11.0"' in versions
+    for required in (
+        'variable "installer_url"',
+        'variable "installer_sha256"',
+        'variable "talos_bootstrap_apply"',
+        'default     = false',
+        'variable "talos_bootstrap_confirmation"',
+    ):
+        assert required in variables
+    for required in (
+        'resource "proxmox_download_file" "installer"',
+        'resource "proxmox_virtual_environment_vm" "controlplane"',
+        'resource "talos_machine_secrets" "this"',
+        'resource "talos_machine_configuration_apply" "controlplane"',
+        'resource "talos_machine_bootstrap" "this"',
+        'resource "talos_cluster_kubeconfig" "this"',
+        'var.talos_bootstrap_apply && var.talos_bootstrap_confirmation == "apply-talos-bootstrap"',
+        'prevent_destroy = true',
+        'floating  = 0',
+        'allowSchedulingOnControlPlanes = true',
+        'config_patches = concat(var.machine_config_patches, [',
+    ):
+        assert required in main
+    configuration_apply = main.split('resource "talos_machine_configuration_apply" "controlplane" {', 1)[1]
+    assert "prevent_destroy = true" in configuration_apply
+    assert 'output "kubeconfig"' in outputs
+    assert 'output "talosconfig"' in outputs
+    assert all(forbidden not in main.lower() for forbidden in ("nvidia", "vgpu", "mdev"))
 
 
 def test_netbox_is_the_only_pool_source() -> None:
@@ -65,7 +105,8 @@ def test_topology_and_state_are_not_committed() -> None:
 
 
 if __name__ == "__main__":
-    test_proxmox_lifecycle_dependencies_are_pinned()
+    test_flux_substitution_root_has_no_vm_lifecycle_provider()
+    test_vanilla_talos_bootstrap_root_is_guarded_and_gpu_free()
     test_netbox_is_the_only_pool_source()
     test_default_cluster_composition_defers_vgpu_proof()
     test_metallb_uses_flux_substitution_and_l2()

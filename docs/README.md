@@ -13,6 +13,8 @@ Repository-owned operational and engineering contracts:
   virtualization, and NVIDIA automation.
 - [Platform automation ownership](platform-automation-ownership.md) —
   the approved tool boundary, bootstrap order, and platform constraints.
+- [Vanilla Plex platform runbook](vanilla-plex-runbook.md) — guarded Phase 1
+  path from prepared Proxmox to an exposed vanilla Plex service.
 - [Talos vGPU compatibility spike](talos-vgpu-compatibility.md) — protected
   input contract and offline gate for the required host/guest driver proof.
 - [Self-supported vGPU architecture](self-supported-vgpu-architecture.md) — Ansible,

@@ -28,6 +28,7 @@ def test_baseline_plex_is_bounded_and_has_no_vgpu_dependency() -> None:
     assert "requests:\n              cpu: 250m\n              ephemeral-storage: 1Gi\n              memory: 512Mi" in deployment
     assert "limits:\n              cpu: 2\n              ephemeral-storage: 4Gi\n              memory: 4Gi" in deployment
     assert "emptyDir:\n            sizeLimit: 4Gi" in deployment
+    assert re.search(r"image: plexinc/pms-docker@sha256:[0-9a-f]{64}$", deployment, re.MULTILINE)
 
 
 if __name__ == "__main__":

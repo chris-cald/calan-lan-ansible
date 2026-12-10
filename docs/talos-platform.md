@@ -35,8 +35,9 @@ CIDR and credentials never enter Git.
 
 1. Create exactly one NetBox prefix tagged for MetalLB and issue a read-only
    API token.
-2. Provision the Talos VM through the `bpg/proxmox` and `siderolabs/talos`
-   providers, using a standard Talos Image Factory installer ISO, UEFI/q35,
+2. Provision the Talos VM through `tofu/talos-bootstrap/` using the
+   `bpg/proxmox` and `siderolabs/talos` providers, a checksum-pinned stock
+   Talos installer ISO, UEFI/q35,
    VirtIO SCSI, VirtIO networking, and disabled ballooning. This foundation
    intentionally does not infer VM names, addresses, disk, CPU, memory, or
    cluster endpoint.

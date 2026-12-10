@@ -1,21 +1,3 @@
-variable "proxmox_endpoint" {
-  description = "Proxmox API endpoint, supplied by the caller."
-  type        = string
-  sensitive   = true
-}
-
-variable "proxmox_api_token" {
-  description = "Least-privilege Proxmox API token, supplied by the caller."
-  type        = string
-  sensitive   = true
-}
-
-variable "proxmox_insecure" {
-  description = "Permit an unverified Proxmox TLS certificate."
-  type        = bool
-  default     = false
-}
-
 variable "netbox_url" {
   description = "NetBox API base URL, supplied by the caller."
   type        = string
