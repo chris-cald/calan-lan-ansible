@@ -12,6 +12,11 @@ saved-plan review before its matching apply. No command below implies rollback:
 VM and ISO destruction remain blocked, and workload-storage cleanup needs its
 own approval.
 
+To create empty, private input templates without storing an Ansible become
+password, run `scripts/init_vanilla_plex_bundle.sh /protected/calan-plex` and
+fill its `__REQUIRED__` values. Source its `deployment.env`; add
+`--ask-become-pass` to Ansible commands only when the approved host requires it.
+
 ## 1. Offline checks
 
 ```sh
