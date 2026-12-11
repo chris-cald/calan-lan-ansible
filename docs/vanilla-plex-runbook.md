@@ -12,10 +12,24 @@ saved-plan review before its matching apply. No command below implies rollback:
 VM and ISO destruction remain blocked, and workload-storage cleanup needs its
 own approval.
 
-To create empty, private input templates without storing an Ansible become
-password, run `scripts/init_vanilla_plex_bundle.sh /protected/calan-plex` and
-fill its `__REQUIRED__` values. Source its `deployment.env`; add
-`--ask-become-pass` to Ansible commands only when the approved host requires it.
+To create private input templates, a Flux deploy key, and a runnable path map
+without storing an Ansible become password, run
+`scripts/init_vanilla_plex_bundle.sh /protected/calan-plex`. Add the generated
+`flux-deploy-key.pub` as a write-capable repository deploy key, fill its
+`__REQUIRED__` values, and source `deployment.env`; add `--ask-become-pass` to
+Ansible commands only when the approved host requires it. The helper derives
+`flux_bootstrap_git_url` from `git remote get-url origin`, converting GitHub
+HTTPS origins to the required SSH URL; confirm it in `flux-inputs.yml`.
+
+Input hints: `inventory.ini` stays separate because NetBox/controller inventory
+is structured; its `[proxmox_existing]` group may list one or more approved
+standard PVE nodes. Take the platform checkpoint values from approved Ansible
+controller records; take PVE endpoint, token, node, datastore, bridge, and
+unused VM ID from approved Proxmox records; take the Talos installer URL
+and SHA-256 from the approved release record. The helper writes the Flux key
+pair and state/plan paths; after Talos bootstraps, replace the kubeconfig
+placeholders with the generated protected path. Take NetBox URL, API token, and
+MetalLB tag from the approved NetBox controller record.
 
 ## 1. Offline checks
 

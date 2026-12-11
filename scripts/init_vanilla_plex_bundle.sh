@@ -8,6 +8,21 @@ if [[ $# -ne 1 ]]; then
 fi
 
 bundle=$1
+bundle_parent=$(dirname -- "$bundle")
+bundle_name=$(basename -- "$bundle")
+script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+repo_root=$(cd -- "$script_dir/.." && pwd)
+origin_url=$(git -C "$repo_root" remote get-url origin 2>/dev/null || true)
+if [[ "$origin_url" == https://github.com/* ]]; then
+  flux_git_url="ssh://git@github.com/${origin_url#https://github.com/}"
+elif [[ "$origin_url" == git@github.com:* ]]; then
+  flux_git_url="ssh://git@github.com/${origin_url#git@github.com:}"
+elif [[ "$origin_url" == ssh://git@github.com/* ]]; then
+  flux_git_url="$origin_url"
+else
+  flux_git_url="__REQUIRED__"
+fi
+
 if [[ "$bundle" != /* ]]; then
   printf 'bundle path must be absolute: %s\n' "$bundle" >&2
   exit 2
@@ -16,10 +31,42 @@ if [[ -e "$bundle" || -L "$bundle" ]]; then
   printf 'refusing existing or symlinked bundle path: %s\n' "$bundle" >&2
   exit 1
 fi
+if ! cd -P -- "$bundle_parent"; then
+  printf 'bundle parent does not exist: %s\n' "$bundle_parent" >&2
+  exit 1
+fi
+bundle_parent=$(pwd -P)
+parent_stat=$(stat -f '%u %Lp' . 2>/dev/null || stat -c '%u %a' .) || {
+  printf 'cannot inspect bundle parent: %s\n' "$bundle_parent" >&2
+  exit 1
+}
+read -r parent_owner parent_mode <<<"$parent_stat"
+if [[ "$parent_owner" != $(id -u) ]] || (( (8#$parent_mode & 8#022) != 0 )); then
+  printf 'bundle parent must be caller-owned and not group/world-writable: %s\n' "$bundle_parent" >&2
+  exit 1
+fi
 
+created_bundle=false
+completed=false
+cleanup_bundle() {
+  if [[ "$created_bundle" == true && "$completed" == false ]]; then
+    rm -rf -- "$bundle_name"
+  fi
+}
+trap cleanup_bundle EXIT
 umask 077
-mkdir -m 700 "$bundle"
-mkdir -m 700 "$bundle/state" "$bundle/plans"
+mkdir -m 700 "$bundle_name"
+created_bundle=true
+cd -- "$bundle_name"
+bundle=$(pwd -P)
+mkdir -m 700 state plans
+if ! command -v ssh-keygen >/dev/null 2>&1; then
+  printf 'ssh-keygen is required to create the Flux deploy key.\n' >&2
+  exit 1
+fi
+ssh-keygen -q -t ed25519 -N '' -C calan-plex-flux -f "$bundle/flux-deploy-key" </dev/null
+chmod 600 "$bundle/flux-deploy-key"
+chmod 644 "$bundle/flux-deploy-key.pub"
 
 cat >"$bundle/README.md" <<'EOF'
 # Vanilla Plex protected input bundle
@@ -31,13 +78,16 @@ command if the selected host requires it.
 
 Use `deployment.env` to set the runbook variables. The Talos kubeconfig path
 is produced after the bootstrap apply; then update `flux-inputs.yml` and
-`talos-flux.tfvars` with that protected path. Review every saved plan before
-its matching apply. The Flux branch is `staging`, which has been published.
+`talos-flux.tfvars` with that protected path. Add `flux-deploy-key.pub` as a
+repository deploy key with write access before Flux bootstrap; its matching
+private key is already referenced by `flux-inputs.yml`. Review every saved plan
+before its matching apply. The Flux branch is `staging`, which has been
+published.
 EOF
 
 cat >"$bundle/inventory.ini" <<'EOF'
 [proxmox_existing]
-# __REQUIRED__: approved Proxmox host and connection variables
+# __REQUIRED__: one or more approved standard PVE nodes and connection variables
 EOF
 
 cat >"$bundle/platform-inputs.yml" <<'EOF'
@@ -63,13 +113,16 @@ installer_sha256       = "__REQUIRED__"
 install_disk           = "__REQUIRED__"
 EOF
 
-cat >"$bundle/flux-inputs.yml" <<'EOF'
-flux_bootstrap_git_url: "__REQUIRED__"
-flux_bootstrap_git_branch: "staging"
-flux_bootstrap_git_path: "kubernetes/clusters/talos"
-flux_bootstrap_private_key_file: "__REQUIRED__"
-flux_bootstrap_kubeconfig: "__REQUIRED__: generated after Talos bootstrap"
-EOF
+yaml_scalar() {
+  python3 -c 'import json, sys; print(json.dumps(sys.argv[1]))' "$1"
+}
+{
+  printf 'flux_bootstrap_git_url: %s\n' "$(yaml_scalar "$flux_git_url")"
+  printf 'flux_bootstrap_git_branch: "staging"\n'
+  printf 'flux_bootstrap_git_path: "kubernetes/clusters/talos"\n'
+  printf 'flux_bootstrap_private_key_file: %s\n' "$(yaml_scalar "$bundle/flux-deploy-key")"
+  printf 'flux_bootstrap_kubeconfig: "__REQUIRED__: generated after Talos bootstrap"\n'
+} >"$bundle/flux-inputs.yml"
 
 cat >"$bundle/talos-flux.tfvars" <<'EOF'
 netbox_url          = "__REQUIRED__"
@@ -95,6 +148,8 @@ write_export() {
   write_export TALOS_FLUX_PLAN "$bundle/plans/talos-flux.tfplan"
 } >"$bundle/deployment.env"
 
-chmod 600 "$bundle"/{README.md,inventory.ini,platform-inputs.yml,talos-bootstrap.tfvars,flux-inputs.yml,talos-flux.tfvars,deployment.env}
+chmod 600 "$bundle"/{README.md,inventory.ini,platform-inputs.yml,talos-bootstrap.tfvars,flux-inputs.yml,talos-flux.tfvars,deployment.env,flux-deploy-key}
+chmod 644 "$bundle/flux-deploy-key.pub"
+completed=true
 printf 'Created private vanilla Plex input bundle at %s\n' "$bundle"
 printf 'Fill __REQUIRED__ values, then source %s/deployment.env before following the runbook.\n' "$bundle"
